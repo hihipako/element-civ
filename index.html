@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>원소 문명</title>
-<meta name="claude:search" content="주기율표로 인류 문명을 키우는 도트 그래픽 경영 게임. 사람들이 물, 청동, 배터리 같은 물건을 부탁하면 해금된 원소를 조합해 만들어 주고, 받은 에너지로 입자가속기를 돌려 원소를 번호 순서대로 해금한다. 구석기, 신석기, 청동기, 철기를 지나 1세기부터 25세기까지 세기별로 지구가 발전하고, 118번 원소까지 채우면 엔딩. 원소 퀴즈, 짝 맞추기, 가속기 타이밍 미니 게임과 역사 속 과학자 방문 이벤트가 있다.">
+<meta name="claude:search" content="주기율표로 인류 문명을 키우는 도트 그래픽 경영 게임. 사람들이 물, 청동, 배터리 같은 물건을 부탁하면 해금된 원소를 조합해 만들어 주고, 받은 에너지로 입자가속기를 돌려 원소를 번호 순서대로 해금한다. 구석기, 신석기, 청동기, 철기를 지나 1세기부터 25세기까지 세기별로 지구가 발전하고, 118번 원소까지 채우면 엔딩. 원소 퀴즈, 짝 맞추기 미니 게임과 역사 속 과학자 방문 이벤트가 있다.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
 <style>
 /*
@@ -72,10 +72,6 @@ h2{font-size:18px;margin:0 0 10px;font-weight:700}
 .tag{font-size:12px;background:#8a6a2a;color:#fff3c4;padding:1px 6px;margin-right:6px}
 .tag.sc{background:var(--volt);color:#2a1d10}
 #acc{width:100%;aspect-ratio:2/1;background:#0b0f18;border:3px solid var(--edge);margin-bottom:10px}
-.tbar{position:relative;height:22px;border:3px solid var(--edge);background:#1a1310;margin:0 0 10px;display:none}
-.tbar.on{display:block}
-.tbar .zone{position:absolute;left:41%;width:18%;top:0;bottom:0;background:#3a7a44}
-.tbar .mark{position:absolute;top:-3px;bottom:-3px;width:6px;background:var(--volt);left:0}
 .accres{min-height:48px;font-size:14px;color:var(--mute);margin-top:8px}
 .prog{height:16px;border:3px solid var(--edge);background:#1a1310;margin:6px 0 4px}
 .prog i{display:block;height:100%;background:var(--sky);width:0}
@@ -133,7 +129,6 @@ h2{font-size:18px;margin:0 0 10px;font-weight:700}
     <div class="box">
       <h2>입자가속기</h2>
       <canvas id="acc" width="96" height="48"></canvas>
-      <div class="tbar" id="tbar"><span class="zone"></span><span class="mark" id="tmark"></span></div>
       <button class="go" id="run" style="width:100%"></button>
       <div id="buffs" style="margin-top:8px"></div><div class="accres" id="accres"></div>
     </div>
@@ -234,7 +229,7 @@ if(!S||!S.un)S=fresh();
 if(S.v!==4){if(!S.v&&S.era>=5)S.era++;const MAP=[0,1,2,3,4,9,21,22,23,24];S.era=S.ended?24:MAP[Math.min(S.era,9)];
   Object.assign(S,{v:4,ended:false,done:[],reqs:[],met:S.met||[],ttl:0,sure:S.sure||0,free:S.free||0,dbl:S.dbl||0,mg:1,mgWins:0,perfect:0})}
 let keyOn=true;try{keyOn=localStorage.getItem('element-civ-key')!=='off'}catch(e){}
-let flask=[],lastNew=0,accAnim=0,timed=null,sel=0;
+let flask=[],lastNew=0,accAnim=0,sel=0;
 
 const isUn=s=>S.un.includes(Z[s]);
 const top=()=>S.un.length;
@@ -311,25 +306,22 @@ const reqHTML=r=>`<div class="req${r.main?' main':''}${r.sci?' sci':''}${r.id===
 const pickReq=e=>{const c=e.target.closest('[data-id]');if(!c)return;const id=+c.dataset.id;sel=sel===id?0:id;render()};
 $('memo').addEventListener('click',pickReq);$('mReqs').addEventListener('click',pickReq);$('bubs').addEventListener('click',pickReq);
 
-/* ---------- 입자가속기 (타이밍 미니 게임 포함) ---------- */
+/* ---------- 입자가속기 ---------- */
 const nextZ=()=>top()<118?top()+1:0;
-const accIdle=()=>{const z=nextZ();$('accres').innerHTML=z?`다음 해금 원소: <b>${z}번 ${KO[z-1]} (${SYM[z-1]})</b><br>성공 확률 75%. 가동 중 노란 막대가 초록 칸에 왔을 때 <b>충돌!</b>을 누르면 반드시 성공해요.`:'118개 원소를 모두 해금했어요!'};
+const accIdle=()=>{const z=nextZ();$('accres').innerHTML=z?`다음 해금 원소: <b>${z}번 ${KO[z-1]} (${SYM[z-1]})</b><br>성공 확률 75% · 두 번 연속 실패하면 다음은 반드시 성공`:'118개 원소를 모두 해금했어요!'};
 const runCost=()=>S.free?0:cost();
-const ACC_MS=2200;
-$('run').onclick=()=>{
-  if(accAnim){if(timed===null){const p=markPos(performance.now());timed=Math.abs(p-.5)<.09;
-      $('accres').innerHTML=timed?'<b style="color:var(--ok)">완벽한 충돌!</b> 이번 가동은 반드시 성공해요.':'아쉬워요, 초록 칸을 벗어났어요. 그래도 75% 확률은 남아 있어요.';$('run').disabled=true}return}
-  const c=runCost();if(S.energy<c||!nextZ())return;S.energy-=c;S.free=0;S.runs++;timed=null;render();accAnim=performance.now();
-  $('tbar').classList.add('on');$('run').textContent='충돌!';$('run').disabled=false;
-  $('accres').textContent='가속 중… 노란 막대가 초록 칸에 올 때 충돌!';
-  setTimeout(()=>{accAnim=0;$('tbar').classList.remove('on');if(timed)S.perfect++;
-    const hit=timed||S.sure||S.fails>=2||Math.random()<.75;S.sure=0;const z=hit?nextZ():0;
+const ACC_MS=1300;
+$('run').onclick=()=>{if(accAnim)return;
+  const c=runCost();if(S.energy<c||!nextZ())return;S.energy-=c;S.free=0;S.runs++;render();accAnim=performance.now();
+  $('run').textContent='가속 중…';$('run').disabled=true;
+  $('accres').textContent='가속 중… 원자핵이 빛의 속도에 가까워지고 있어요';
+  setTimeout(()=>{accAnim=0;
+    const hit=S.sure||S.fails>=2||Math.random()<.75;S.sure=0;const z=hit?nextZ():0;
     if(z){S.un.push(z);let z2=0;if(S.dbl&&nextZ()){z2=nextZ();S.un.push(z2);S.dbl=0}S.hits++;S.fails=0;lastNew=z;S._two=!!z2;fill();const v=tickVisit();
       say(`입자가속기에서 새 원소 <b>${z}번 ${KO[z-1]} (${SYM[z-1]})</b>${z2?`와 <b>${z2}번 ${KO[z2-1]}</b>`:''}를 찾았어요!`+(v?'<br>'+v:''));render();
       $('accres').innerHTML=`<b style="color:var(--volt)">성공!</b> ${z}번 <b>${KO[z-1]} (${SYM[z-1]})</b>${z2?` + ${z2}번 ${KO[z2-1]}`:''} 해금!`+(nextZ()?`<br>다음: ${nextZ()}번 ${KO[nextZ()-1]}`:'')}
     else{S.fails++;const v=tickVisit();if(v)say(v);render();$('accres').textContent=`충돌은 했지만 새 원소는 나오지 않았어요. (연속 실패 ${S.fails}번, 다음 시도는 ${S.fails>=2?'반드시 성공':'75%'})`}
     save();setTimeout(()=>{lastNew=0;S._two=false},3000)},ACC_MS)};
-function markPos(now){const p=((now-accAnim)/650)%2;return p<1?p:2-p}
 
 /* ---------- 미니 게임: 원소 퀴즈, 짝 맞추기 ---------- */
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
@@ -393,7 +385,7 @@ addEventListener('keyup',e=>{if(keyOn&&isSpace(e)&&!anyOther())e.preventDefault(
 const keyLabel=()=>{$('keyBtn').textContent='스페이스로 지구 열기: '+(keyOn?'켬':'끔');$('keyBtn').setAttribute('aria-pressed',keyOn)};
 $('keyBtn').onclick=()=>{keyOn=!keyOn;try{localStorage.setItem('element-civ-key',keyOn?'on':'off')}catch(e){}keyLabel();$('keyBtn').blur()};keyLabel();
 function showEnd(){const min=Math.max(1,Math.round((Date.now()-S.start)/60000));
-  $('endStats').innerHTML=[['플레이 시간',min+'분'],['만들어 준 물건',S.made+'개'],['가속기 가동',S.runs+'번'],['완벽한 충돌',S.perfect+'번'],['만난 과학자',S.met.length+'명'],['해금한 원소',S.un.length+'/118']].map(([a,b])=>`<div>${a}<b>${b}</b></div>`).join('');
+  $('endStats').innerHTML=[['플레이 시간',min+'분'],['만들어 준 물건',S.made+'개'],['가속기 가동',S.runs+'번'],['만난 과학자',S.met.length+'명'],['해금한 원소',S.un.length+'/118']].map(([a,b])=>`<div>${a}<b>${b}</b></div>`).join('');
   $('endModal').classList.add('on')}
 $('cont').onclick=()=>{$('endModal').classList.remove('on');say('25세기 지구예요. 사람들의 부탁과 미니 게임은 계속돼요!')};
 const doReset=()=>{const b=$('reset');if(b.dataset.c!=='1'&&!$('endModal').classList.contains('on')){b.dataset.c='1';b.textContent='정말 처음부터? 한 번 더 누르기';setTimeout(()=>{b.dataset.c='';b.textContent='처음부터'},3000);return}
@@ -473,7 +465,6 @@ function acc(c,t){c.fillStyle='#0b0f18';c.fillRect(0,0,96,48);const run=accAnim?
 const ctxE=$('earth').getContext('2d'),ctxS=$('scene').getContext('2d'),ctxA=$('acc').getContext('2d'),ctxEnd=$('endScene').getContext('2d');
 const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function frame(now){const t=still?0:now;earth(ctxE,t,S.ended?28:S.era);acc(ctxA,now);
-  if(accAnim)$('tmark').style.left=`calc(${markPos(now)*100}% - 3px)`;
   if($('earthModal').classList.contains('on'))scene(ctxS,S.ended?10:eraE().sc,t,S.era);
   if($('endModal').classList.contains('on'))scene(ctxEnd,10,t,28);
   requestAnimationFrame(frame)}
