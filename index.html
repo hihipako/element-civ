@@ -36,7 +36,7 @@ h1{font:700 clamp(26px,4vw,40px)/1.1 Galmuri11,sans-serif;margin:0}
 .era b{color:var(--sky);font-weight:400}
 .energy{font-size:clamp(20px,3vw,28px);display:flex;align-items:center;gap:8px;white-space:nowrap}
 .bolt{width:18px;height:26px;background:var(--volt);clip-path:polygon(55% 0,0 58%,42% 58%,30% 100%,100% 38%,58% 38%,75% 0)}
-#msg{margin-bottom:16px;min-height:52px;display:flex;align-items:center;gap:10px}
+#msg{margin-bottom:16px;min-height:52px}
 #msg.flash{animation:fl .5s}
 @keyframes fl{0%{background:#7a5a2a}}
 .scroll{overflow-x:auto;padding-bottom:8px}
@@ -102,6 +102,10 @@ h2{font-size:18px;margin:0 0 10px;font-weight:700}
 .pips{display:flex;gap:6px;margin:4px 0 10px}.pips i{width:16px;height:16px;border:3px solid var(--edge);background:#1a1310}.pips i.on{background:var(--volt)}
 @media(max-width:960px){.lab{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.lab>.col:last-child{grid-column:1/-1;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 @media(max-width:600px){.lab,.lab>.col:last-child{grid-template-columns:minmax(0,1fr)}header{grid-template-columns:auto minmax(0,1fr)}.energy{grid-column:1/-1}.bub{font-size:12px;padding:2px 5px}.bub small{display:none}}
+/* 좁은 화면: 주기율표 18칸을 화면 폭에 맞춰 줄여요 (옆 스크롤 없음) */
+@media(max-width:780px){.pt{min-width:0;gap:2px;grid-template-columns:repeat(18,minmax(0,1fr))}
+  .el{border-width:1px;box-shadow:none;padding:0}.el .z{display:none}.el .s{font-size:clamp(8px,2.7vw,15px)}.el.lock .s{font-size:clamp(7px,2vw,12px)}
+  .el.need{outline-width:1px;outline-offset:-3px}.box:has(>.scroll){padding:8px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
 </head>
