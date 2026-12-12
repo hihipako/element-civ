@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>원소 문명</title>
+<meta name="claude:search" content="주기율표로 인류 문명을 키우는 도트 그래픽 경영 게임. 사람들이 물, 청동, 배터리 같은 물건을 부탁하면 해금된 원소를 조합해 만들어 주고, 받은 에너지로 입자가속기를 돌려 원소를 번호 순서대로 해금한다. 구석기, 신석기, 청동기, 철기를 지나 1세기부터 25세기까지 세기별로 지구가 발전하고, 118번 원소까지 채우면 엔딩. 원소 퀴즈, 짝 맞추기, 가속기 타이밍 미니 게임과 역사 속 과학자 방문 이벤트가 있다.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
+<style>
+/*
+VOICE: 다정한 레트로 게임. 사람들 말투는 짧고 귀엽게, 과학은 진짜(미래는 상상이라고 밝힘).
+IDEA: 실험실 책상 위의 거대한 주기율표 + 창문처럼 들여다보는 픽셀 지구.
+PICTURE: 첫 화면은 주기율표 자체. 지구 버튼을 누르면 시대별 도트 마을과 조명 받은 의뢰인이 보인다.
+COLOUR and TYPE: 흙빛 밤 바탕, 크림색 글씨, 하늘색 지구, 노란 에너지. Galmuri11 픽셀 폰트.
+LAYOUT: 위: 지구 버튼, 시대, 에너지 / 가운데: 주기율표 / 아래: 플라스크, 의뢰 메모, 입자가속기, 미니 게임.
+*/
+:root{color-scheme:dark;--bg:#241a15;--panel:#33261f;--edge:#0d0907;--ink:#fbf1de;--mute:#cdb9a0;--sky:#6ec3ff;--volt:#ffd84a;--red:#ff6b5a;--ok:#7ee08a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Galmuri11,"Galmuri9",system-ui,sans-serif;overflow-x:clip}
+canvas{image-rendering:pixelated;image-rendering:crisp-edges;display:block}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(12px,2.5vw,28px) max(4vw,12px)}
+.box{background:var(--panel);border:3px solid var(--edge);box-shadow:4px 4px 0 var(--edge);padding:14px}
+button{font:inherit;min-height:44px;padding:0 16px;border:3px solid var(--edge);background:#5a4334;color:var(--ink);cursor:pointer;box-shadow:3px 3px 0 var(--edge)}
+button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--edge)}
+button:focus-visible{outline:3px solid var(--volt);outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed}
+.go{background:var(--volt);color:#2a1d10}
+header{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px;align-items:center;margin-bottom:16px}
+#earthBtn{position:relative;width:88px;height:88px;padding:6px;background:#0f1a2e;display:grid;place-items:center}
+#earthBtn canvas{width:72px;height:72px}
+.badge{position:absolute;top:-10px;right:-10px;background:var(--red);color:#fff;border:3px solid var(--edge);min-width:30px;height:30px;display:none;place-items:center;font-size:14px;animation:bob .6s infinite alternate}
+.badge.on{display:grid}
+@keyframes bob{to{transform:translateY(-4px)}}
+h1{font:700 clamp(26px,4vw,40px)/1.1 Galmuri11,sans-serif;margin:0}
+.era{color:var(--mute);margin:2px 0 0}
+.era b{color:var(--sky);font-weight:400}
+.energy{font-size:clamp(20px,3vw,28px);display:flex;align-items:center;gap:8px;white-space:nowrap}
+.bolt{width:18px;height:26px;background:var(--volt);clip-path:polygon(55% 0,0 58%,42% 58%,30% 100%,100% 38%,58% 38%,75% 0)}
+#msg{margin-bottom:16px;min-height:52px;display:flex;align-items:center;gap:10px}
+#msg.flash{animation:fl .5s}
+@keyframes fl{0%{background:#7a5a2a}}
+.scroll{overflow-x:auto;padding-bottom:8px}
+.pt{display:grid;grid-template-columns:repeat(18,minmax(38px,1fr));gap:3px;min-width:740px}
+.el{min-height:0;aspect-ratio:1;padding:2px;border:2px solid var(--edge);box-shadow:2px 2px 0 var(--edge);display:grid;place-items:center;position:relative;color:#1d140e;line-height:1}
+.el .z{position:absolute;top:2px;left:3px;font-size:10px;opacity:.7}
+.el .s{font-size:16px;font-weight:700}
+.el.lock{background:#1a1310!important;color:#5b4a3c;cursor:not-allowed;box-shadow:none;border-color:#120d0a}
+.el.lock .s{font-size:13px}
+.el.need{outline:2px dashed var(--volt);outline-offset:-5px}
+.el.new{animation:newel 1s 3}
+@keyframes newel{50%{transform:scale(1.25);z-index:3;box-shadow:0 0 0 4px var(--volt)}}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;color:var(--mute);font-size:13px;align-items:center}
+.legend i{display:inline-block;width:12px;height:12px;border:2px solid var(--edge);margin-right:5px;vertical-align:-1px}
+.lab{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) minmax(0,.95fr);gap:16px;margin-top:18px;align-items:start}
+.col{display:grid;gap:16px}
+h2{font-size:18px;margin:0 0 10px;font-weight:700}
+.flask{min-height:64px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:#1a1310;border:3px solid var(--edge);padding:8px;margin-bottom:8px}
+.flask .a{width:42px;height:42px;min-height:0;padding:0;font-size:15px;color:#1d140e}
+.flask .hint{color:#7d6a58;font-size:14px}
+.formula{font-size:22px;min-height:34px;margin-bottom:8px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.req{border:3px solid var(--edge);background:#2a1f19;padding:10px 12px;margin-bottom:8px;cursor:pointer}
+.req.main{border-color:#8a6a2a;background:#3a2c1c}
+.req.sci{border-color:var(--volt);background:#3a3418}
+.req.sel{box-shadow:0 0 0 3px var(--sky)}
+.req .who{color:var(--mute);font-size:13px}
+.req .ttl{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
+.req .ttl b{font-size:17px}
+.req .rw{color:var(--volt);white-space:nowrap;font-size:14px}
+.req .f{font-size:15px;color:var(--sky)}
+.lk{color:var(--red);text-decoration:underline dashed}
+.tag{font-size:12px;background:#8a6a2a;color:#fff3c4;padding:1px 6px;margin-right:6px}
+.tag.sc{background:var(--volt);color:#2a1d10}
+#acc{width:100%;aspect-ratio:2/1;background:#0b0f18;border:3px solid var(--edge);margin-bottom:10px}
+.tbar{position:relative;height:22px;border:3px solid var(--edge);background:#1a1310;margin:0 0 10px;display:none}
+.tbar.on{display:block}
+.tbar .zone{position:absolute;left:41%;width:18%;top:0;bottom:0;background:#3a7a44}
+.tbar .mark{position:absolute;top:-3px;bottom:-3px;width:6px;background:var(--volt);left:0}
+.accres{min-height:48px;font-size:14px;color:var(--mute);margin-top:8px}
+.prog{height:16px;border:3px solid var(--edge);background:#1a1310;margin:6px 0 4px}
+.prog i{display:block;height:100%;background:var(--sky);width:0}
+.modal{position:fixed;inset:0;background:#0d0907d9;display:none;place-items:center;z-index:20;padding:12px;overflow:auto}
+.modal.on{display:grid}
+.modal .box{width:min(880px,100%)}
+.scene{position:relative;border:3px solid var(--edge);margin-bottom:12px;overflow:hidden}
+.scene canvas{width:100%;aspect-ratio:16/9}
+.bub{position:absolute;transform:translate(-50%,-100%);background:#fffaf0;color:#1d140e;border:2px solid var(--edge);padding:3px 8px;font-size:13px;line-height:1.3;text-align:center;max-width:24%;cursor:pointer;box-shadow:2px 2px 0 var(--edge)}
+.bub small{display:block;color:#3a6aa0;font-size:12px}
+.bub.main{background:#fff1c8}
+.bub.sci{background:var(--volt)}
+.bub.sel{outline:3px solid var(--sky)}
+.bub::after{content:"";position:absolute;left:50%;bottom:-9px;border:5px solid transparent;border-top-color:var(--edge);transform:translateX(-50%)}
+.mhead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.reqgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin:12px 0}
+.stats div{background:#1a1310;border:3px solid var(--edge);padding:8px 12px;color:var(--mute);font-size:13px}
+.stats b{display:block;color:var(--ink);font-size:22px}
+.mgq{font-size:20px;margin:6px 0 14px}
+.mgopts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.mgopts button{min-height:56px;font-size:18px}
+.mgopts .right{background:#3a7a44}.mgopts .wrong{background:#8a3a3a}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.cards button{aspect-ratio:4/3;min-height:0;font-size:17px;padding:4px;background:#5a4334}
+.cards button.up{background:#fff1c8;color:#1d140e}
+.cards button.done{background:#3a7a44;color:#fff;opacity:.85}
+.pips{display:flex;gap:6px;margin:4px 0 10px}.pips i{width:16px;height:16px;border:3px solid var(--edge);background:#1a1310}.pips i.on{background:var(--volt)}
+@media(max-width:960px){.lab{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.lab>.col:last-child{grid-column:1/-1;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media(max-width:600px){.lab,.lab>.col:last-child{grid-template-columns:minmax(0,1fr)}header{grid-template-columns:auto minmax(0,1fr)}.energy{grid-column:1/-1}.bub{font-size:12px;padding:2px 5px}.bub small{display:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <button id="earthBtn" aria-label="지구 상태 보기 (스페이스)"><canvas id="earth" width="24" height="24"></canvas><span class="badge" id="badge">!</span></button>
+  <div><h1>원소 문명</h1><p class="era"><b id="eraName">구석기 시대</b> · <span id="eraYear"></span> · 과제 <span id="eraProg"></span></p></div>
+  <div class="energy box" style="padding:8px 14px"><span class="bolt"></span><span id="energy">0</span></div>
+</header>
+<div class="box" id="msg" aria-live="polite"></div>
+<div class="box">
+  <div class="scroll"><div class="pt" id="pt"></div></div>
+  <div class="legend" id="legend"></div>
+</div>
+<div class="lab">
+  <div class="box">
+    <h2>플라스크</h2>
+    <div class="flask" id="flask"></div>
+    <div class="formula" id="formula"></div>
+    <div class="row"><button class="go" id="make">만들어 주기</button><button id="clear">비우기</button></div>
+  </div>
+  <div class="box"><h2>의뢰 메모</h2><div id="memo"></div></div>
+  <div class="col">
+    <div class="box">
+      <h2>입자가속기</h2>
+      <canvas id="acc" width="96" height="48"></canvas>
+      <div class="tbar" id="tbar"><span class="zone"></span><span class="mark" id="tmark"></span></div>
+      <button class="go" id="run" style="width:100%"></button>
+      <div id="buffs" style="margin-top:8px"></div><div class="accres" id="accres"></div>
+    </div>
+    <div class="box">
+      <h2>미니 게임</h2>
+      <p class="era" style="margin:0">물건을 하나 만들어 줄 때마다 기회가 1번 생겨요 (최대 3번)</p>
+      <div class="pips" id="pips"></div>
+      <div class="row"><button id="mgQuiz">원소 퀴즈</button><button id="mgPair">짝 맞추기</button></div>
+    </div>
+  </div>
+</div>
+<p class="legend" style="margin-top:18px"><span style="flex:1 1 320px">게임용으로 단순화했어요. 합금은 원소를 하나씩 넣으면 되고, 실제 가속기는 원소를 "해금"하지 않아요. 중세 연금술사의 원소 의뢰와 22세기 이후의 물건은 상상이에요. 나머지 물질과 용도는 실제 역사를 바탕으로 했어요.</span><button id="keyBtn" style="min-height:36px"></button><button id="reset" style="min-height:36px">처음부터</button></p>
+</div>
+
+<div class="modal" id="earthModal" role="dialog" aria-label="지구 상태">
+  <div class="box">
+    <div class="mhead"><div><h2 style="margin:0" id="mTitle"></h2><span class="era" id="mSub"></span></div><button id="close">닫기 <span style="opacity:.7;font-size:13px">(스페이스)</span></button></div>
+    <div class="scene"><canvas id="scene" width="160" height="90"></canvas><div id="bubs"></div></div>
+    <div class="prog"><i id="mProg"></i></div>
+    <p class="era" id="mProgT" style="margin:0 0 10px"></p>
+    <div class="reqgrid" id="mReqs"></div>
+  </div>
+</div>
+<div class="modal" id="mgModal" role="dialog" aria-label="미니 게임"><div class="box" style="width:min(560px,100%)" id="mgBody"></div></div>
+<div class="modal" id="endModal" role="dialog" aria-label="엔딩">
+  <div class="box">
+    <div class="scene"><canvas id="endScene" width="160" height="90"></canvas></div>
+    <h2 style="font-size:26px">25세기, 주기율표 완성!</h2>
+    <p>동굴에서 불을 지피던 원시인들이 이제 별 사이를 여행해요. 그 모든 물건은 주기율표 위 118개 원소로 만들어졌어요.</p>
+    <div class="stats" id="endStats"></div>
+    <div class="row"><button class="go" id="cont">계속 하기</button><button id="reset2">처음부터</button></div>
+  </div>
+</div>
+
+<script>
+{
+const SYM='H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr Rb Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu Hf Ta W Re Os Ir Pt Au Hg Tl Pb Bi Po At Rn Fr Ra Ac Th Pa U Np Pu Am Cm Bk Cf Es Fm Md No Lr Rf Db Sg Bh Hs Mt Ds Rg Cn Nh Fl Mc Lv Ts Og'.split(' ');
+const KO='수소 헬륨 리튬 베릴륨 붕소 탄소 질소 산소 플루오린 네온 나트륨 마그네슘 알루미늄 규소 인 황 염소 아르곤 칼륨 칼슘 스칸듐 타이타늄 바나듐 크로뮴 망가니즈 철 코발트 니켈 구리 아연 갈륨 저마늄 비소 셀레늄 브로민 크립톤 루비듐 스트론튬 이트륨 지르코늄 나이오븀 몰리브데넘 테크네튬 루테늄 로듐 팔라듐 은 카드뮴 인듐 주석 안티모니 텔루륨 아이오딘 제논 세슘 바륨 란타넘 세륨 프라세오디뮴 네오디뮴 프로메튬 사마륨 유로퓸 가돌리늄 터븀 디스프로슘 홀뮴 어븀 툴륨 이터븀 루테튬 하프늄 탄탈럼 텅스텐 레늄 오스뮴 이리듐 백금 금 수은 탈륨 납 비스무트 폴로늄 아스타틴 라돈 프랑슘 라듐 악티늄 토륨 프로트악티늄 우라늄 넵투늄 플루토늄 아메리슘 퀴륨 버클륨 캘리포늄 아인슈타이늄 페르뮴 멘델레븀 노벨륨 로렌슘 러더포듐 더브늄 시보귬 보륨 하슘 마이트너륨 다름슈타튬 뢴트게늄 코페르니슘 니호늄 플레로븀 모스코븀 리버모륨 테네신 오가네손'.split(' ');
+const Z=Object.fromEntries(SYM.map((s,i)=>[s,i+1]));
+const CAT=[['알칼리 금속','#ff8f7a',[3,11,19,37,55,87]],['알칼리 토금속','#ffc27a',[4,12,20,38,56,88]],['비활성 기체','#ff9fd4',[2,10,18,36,54,86,118]],['할로젠','#c9a8ff',[9,17,35,53,85,117]],['준금속','#8fe0c8',[5,14,32,33,51,52]],['비금속','#8fd0ff',[1,6,7,8,15,16,34]],['전이후 금속','#b5e08a',[13,31,49,50,81,82,83,84,113,114,115,116]]];
+function cat(z){for(const c of CAT)if(c[2].includes(z))return c;if(z>=57&&z<=71)return['란타넘족','#ffb8a8'];if(z>=89&&z<=103)return['악티늄족','#e8a8b8'];return['전이 금속','#f2dc8a']}
+
+/* 시대 과제는 원자번호 순서로 해금되는 원소에 맞춰 짰어요. sc = 지구 장면 번호 */
+const C=(n,y,sc,who,items)=>({n,y,sc,who,items});
+const ERAS=[
+ C('구석기 시대','약 1만 년 전까지',0,['원시인 우가','원시인 부가','원시인 쿵'],[['물','H2O','목 말라… 맑은 물 줘!'],['숯','C','불 오래 피우고 싶어'],['소금','NaCl','고기 오래 두고 먹을래'],['석회','CaO','하얀 가루로 몸에 무늬 그릴래']]),
+ C('신석기 시대','기원전 8000년 무렵',1,['원시인 우가','화가 라스','도공 미루'],[['검은 물감','MnO2','동굴 벽에 들소를 그릴래'],['붉은 물감','Fe2O3','황토색 손바닥 자국을 찍자'],['석고','CaSO4','하얀 조각상을 빚고 싶어']]),
+ C('청동기 시대','기원전 3000년 무렵',1,['족장 무루','대장장이 카로','상인 다미'],[['구리','Cu','반짝이는 붉은 돌이 필요해'],['녹색 물감','CuCO3','공작새 빛깔 장신구를'],['비소 청동','Cu+As','구리보다 단단한 칼을!']]),
+ C('철기 시대','기원전 1200년 무렵',2,['대장장이 카로','농부 니아','유리공 테오'],[['철','Fe','청동보다 흔하고 튼튼한 금속!'],['강철','Fe+C','쟁기를 더 단단하게'],['유리','Na2SiO3','속이 비치는 그릇을 만들래']]),
+ C('1세기','서기 1~100년',11,['로마 시민 루키우스','건축가 비트루','상인 하산'],[['황동 동전','Cu+Zn','로마는 황동으로 동전을 찍었어'],['로마 콘크리트','CaSiO3','2000년 버티는 다리를 놓자'],['황제의 보라 염료','Br2','뿔고둥 염료엔 브로민이 들어 있대']]),
+ C('2세기','101~200년',11,['의사 갈레노','봉화지기 한','보석상 리비아'],[['붉은 봉화','SrCl2','봉화를 새빨갛게 피우자'],['지르코니아 장신구','ZrO2','다이아몬드처럼 빛나는 돌']]),
+ C('3세기','201~300년',11,['수레꾼 마르','서기관 디오','대장장이 볼칸'],[['수레 윤활제','MoS2','바퀴가 삐걱대지 않게'],['닳지 않는 펜촉','Ru','오래 쓰는 펜촉이 필요해']]),
+ C('4세기','301~400년',11,['귀족 아우렐','은세공인 마야','상인 하산'],[['팔라듐 반지','Pd','하얗게 빛나는 반지'],['은 식기','Ag','은 접시에 잔치 음식을']]),
+ C('5세기','401~500년',11,['화가 엘리아','땜장이 보로','시인 도연'],[['노란 물감','CdS','해바라기처럼 노란색을'],['땜납','In+Sn','깨진 그릇을 붙이자']]),
+ C('6세기','501~600년',3,['수도사 베르','기사 롤랑','여왕 테오도라'],[['성당 종','Cu+Sn','멀리까지 울리는 종을'],['눈 화장 먹','Sb2S3','눈가를 까맣게 칠할래']]),
+ C('7세기','601~700년',3,['수도사 베르','어부 올라프','유리공 아델'],[['해초 약','KI','바다 풀로 만든 약'],['신비한 유리','TeO2','빛이 휘는 유리를 만들래']]),
+ C('8세기','701~800년',3,['연금술사 파라','상인 유수프','등불지기 노아'],[['질산','HNO3','금속을 녹이는 센 물'],['푸른 등불','Xe','병에 담긴 푸른빛']]),
+ C('9세기','801~900년',3,['연금술사 파라','장군 이세','화가 소피아'],[['흑색 화약','KNO3+C+S','성벽을 무너뜨릴 가루'],['하얀 바탕 물감','BaSO4','그림 바탕을 하얗게']]),
+ C('10세기','901~1000년',3,['연금술사 파라','렌즈공 이븐','대장장이 볼칸'],[['렌즈 연마제','CeO2','렌즈를 반질반질하게'],['란타넘 견본','La','연금술 책에 나온 신비한 흙']]),
+ C('11세기','1001~1100년',3,['항해사 심','유리공 아델','연금술사 파라'],[['나침반 자석','Fe3O4','북쪽을 가리키는 돌'],['보라 유리','Nd2O3','빛에 따라 색이 바뀌는 유리']]),
+ C('12세기','1101~1200년',3,['연금술사 루나','시계공 한스','기사 롤랑'],[['야광 도료','Pm','밤에 빛나는 시곗바늘 (상상)'],['사마륨 자석','SmCo5','엄청 센 자석 (상상)']]),
+ C('13세기','1201~1300년',3,['연금술사 루나','수도사 베르','상인 마르코'],[['빨간 형광 돌','Eu','어둠 속에서 붉게 빛나'],['차가운 금속','Gd','만지면 이상한 금속 (상상)']]),
+ C('14세기','1301~1400년',3,['연금술사 루나','유리공 아델','순례자 이반'],[['초록 형광 돌','Tb','초록빛으로 반짝여'],['디스프로슘 견본','Dy','연금술사의 새 흙']]),
+ C('15세기','1401~1500년',3,['인쇄공 요하네스','항해사 바스코','연금술사 루나'],[['분홍 유리','Er2O3','장미처럼 분홍색 유리'],['루테튬 견본','Lu','희토류의 마지막 하나']]),
+ C('16세기','1501~1600년',12,['광부 게오르크','화가 레오','항해사 마젤'],[['탄탈럼 견본','Ta','녹슬지 않는 금속'],['무거운 돌','W','스웨덴어로 무거운 돌, 텅스텐']]),
+ C('17세기','1601~1700년',12,['망원경 장인 한스','상인 얀','화가 요하네스'],[['백금 견본','Pt','은보다 귀한 하얀 금속'],['금박','Au','성당 천장을 금빛으로']]),
+ C('18세기','1701~1800년',4,['기술자 와트','온도계 장인 파렌','공장장 에반'],[['황산','H2SO4','공장에서 가장 많이 쓰는 약품'],['수은 온도계','Hg','온도를 정확히 재자'],['증기 보일러','Fe+C','증기기관을 돌리자']]),
+ C('19세기','1801~1900년',5,['발명가 토머스','사진사 루이','전기공 마리'],[['납 축전지','PbO2','전기를 담아 두는 상자'],['사진 필름','AgBr','이 순간을 남기고 싶어'],['라듐 견본','Ra','어둠 속에서 빛나는 원소']]),
+ C('20세기','1901~2000년',6,['조종사 아멜','공학자 앨런','과학자 리제'],[['비행기 동체','Al','가볍고 튼튼한 금속'],['반도체 칩','Si','생각하는 기계의 심장'],['원자력 연료','UO2','엄청난 에너지를'],['탐사선 전지','PuO2','태양에서 먼 곳까지 가자']]),
+ C('21세기','2001~2100년',8,['엔지니어 수진','디자이너 레오','연구원 민'],[['리튬 배터리','LiCoO2','들고 다니는 전화기용'],['네오디뮴 자석','Nd+Fe+B','전기차 모터에 넣을 자석'],['중성자 탐지기','Cf','숨은 물질을 찾아내자'],['아인슈타이늄 시료','Es','연구용으로 아주 조금만']]),
+ C('22세기','2101~2200년',9,['핵융합 기사 하나','도시 설계사 우','연구원 민'],[['핵융합 연료','H+He','달에서 캔 헬륨으로 발전 (상상)'],['초정밀 센서','Md','먼 별의 떨림을 재자 (상상)'],['러더포듐 시료','Rf','인공 원소 연구 (상상)']]),
+ C('23세기','2201~2300년',9,['우주 엘리베이터 기사 탄','합금 장인 보리','연구원 리아'],[['엘리베이터 케이블','C','탄소 나노튜브로 우주까지'],['시보귬 합금','Sg+W','엄청 단단한 우주선 껍데기 (상상)'],['마이트너륨 시료','Mt','리제 마이트너의 이름을 딴 원소']]),
+ C('24세기','2301~2400년',10,['화성 이주민 아라','돔 설계사 케이','항해사 노바'],[['화성 돔 유리','SiO2','화성에 투명한 지붕을'],['다름슈타튬 코팅','Ds','방사선을 막는 막 (상상)'],['안정의 섬 원소','Fl','오래 버티는 초중원소가 있을 거래']]),
+ C('25세기','2401~2500년',10,['함장 오리온','항성 공학자 베가','아이 미르'],[['항성선 엔진','Mc','다른 별까지 가는 엔진 (상상)'],['테네신 연료','Ts','마지막 할로젠 (상상)'],['오가네손','Og','주기율표의 마지막 칸!']])];
+const SIDE=[['물','H2O','물 좀 더 줄래?'],['소금','NaCl','소금이 다 떨어졌어'],['숯','C','불씨가 꺼져 가'],['석회','CaO','집 벽을 칠할래'],['메탄','CH4','불붙는 늪 가스'],['산소','O2','숨이 차…'],['베이킹 소다','NaHCO3','빵을 부풀리고 싶어'],['산화마그네슘','MgO','손이 미끄럽지 않게'],
+ ['흰 물감','TiO2','더 새하얀 흰색이 필요해'],['청록 불꽃','CuCl2','불에 뿌리면 초록빛이 난대'],['자외선 차단제','ZnO','햇볕에 코가 탔어'],['진정제','KBr','잠이 안 와…'],['빨간 불꽃','SrCl2','축제 불꽃놀이에 빨간색을'],['파란 결정','CuSO4','예쁜 파란 돌을 키울래'],['요오드화칼륨','KI','소금에 넣어 건강하게'],['은 거울','Ag','거울을 닦고 싶어'],['화장실 세정제','HCl','얼룩을 지우자'],['소독용 알코올','C2H6O','상처를 닦아야 해']];
+/* 과학자: [이름, 활동한 시대 번호(그 시대에만 나와요), 부탁, 화학식, 대사, 선물] */
+const SCI=[['자비르 이븐 하이얀',11,'질산','HNO3','금속을 녹이는 센 물을 증류할 거야','energy'],['알 라지',12,'알코올','C2H6O','증류해서 소독약을 만들 거야','free'],['심괄',14,'나침반 자석','Fe3O4','바늘이 남쪽을 가리키는 걸 기록했지','sure'],
+ ['파라켈수스',19,'아연','Zn','이 금속에 이름을 붙여 줄게','dbl'],['아이작 뉴턴',20,'프리즘 유리','Na2SiO3','빛을 일곱 색으로 나눠 볼 거야','sure'],['갈릴레오 갈릴레이',20,'망원경 렌즈','SiO2','목성의 달을 보고 싶어','free'],['로버트 보일',20,'공기 시료','O2','공기를 꾹 누르면 어떻게 될까?','energy'],
+ ['앙투안 라부아지에',21,'물','H2O','물이 원소가 아니란 걸 보여 줄게','dbl'],['존 돌턴',22,'이산화탄소','CO2','모든 물질은 원자로 되어 있어','sure'],['험프리 데이비',22,'소금','NaCl','전기로 나트륨을 뽑아낼 거야','energy'],['마이클 패러데이',22,'구리 코일','Cu','자석을 움직이면 전기가 생겨','free'],['드미트리 멘델레예프',22,'저마늄','Ge','내가 예언한 빈칸의 원소야!','dbl'],
+ ['마리 퀴리',23,'바륨 시료','Ba','라듐을 찾으려면 바륨이 필요해','energy'],['알베르트 아인슈타인',23,'광전관 금속','K','빛이 전자를 튕겨 낸대','dbl'],['로절린드 프랭클린',23,'인산','H3PO4','DNA의 뼈대를 사진으로 찍을 거야','sure'],['요시노 아키라',24,'흑연 음극','C','다시 충전되는 배터리를 만들 거야','dbl']];
+const GIFT={sure:'다음 가속기 가동은 반드시 성공',free:'다음 가속기 가동은 무료',dbl:'다음 해금 때 원소 2개',energy:'에너지 +40 보너스'};
+const LOOK=3; /* 잠겨 있어도 가속기로 곧 얻을 원소(마지막 번호 + 3까지)는 의뢰에 나올 수 있어요 */
+const FLASK_MAX=10;
+
+const parse=f=>{const m={};for(const p of f.split('+'))for(const[,s,n]of p.matchAll(/([A-Z][a-z]?)(\d*)/g))m[s]=(m[s]||0)+(+n||1);return m};
+const keyOf=m=>Object.keys(m).sort().map(k=>k+m[k]).join('');
+const atoms=f=>Object.values(parse(f)).reduce((a,b)=>a+b,0);
+const maxZ=f=>Math.max(...Object.keys(parse(f)).map(s=>Z[s]));
+const $=id=>document.getElementById(id);
+const KEY='element-civ-v2';
+let S;
+function fresh(){return{v:4,un:Array.from({length:20},(_,i)=>i+1),energy:10,era:0,done:[],reqs:[],rid:0,runs:0,hits:0,fails:0,made:0,start:Date.now(),ended:false,fresh:true,met:[],ttl:0,sure:0,free:0,dbl:0,mg:1,mgWins:0,perfect:0}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!S.un)S=fresh();
+/* 예전 저장 이어서 쓰기: 시대 번호를 새 시대표로 옮겨요 */
+if(S.v!==4){if(!S.v&&S.era>=5)S.era++;const MAP=[0,1,2,3,4,9,21,22,23,24];S.era=S.ended?24:MAP[Math.min(S.era,9)];
+  Object.assign(S,{v:4,ended:false,done:[],reqs:[],met:S.met||[],ttl:0,sure:S.sure||0,free:S.free||0,dbl:S.dbl||0,mg:1,mgWins:0,perfect:0})}
+let keyOn=true;try{keyOn=localStorage.getItem('element-civ-key')!=='off'}catch(e){}
+let flask=[],lastNew=0,accAnim=0,timed=null,sel=0;
+
+const isUn=s=>S.un.includes(Z[s]);
+const top=()=>S.un.length;
+const fmt=f=>f.split('+').map(p=>p.replace(/([A-Z][a-z]?)(\d*)/g,(m,s,n)=>`<span class="${isUn(s)?'':'lk'}" title="${KO[Z[s]-1]}${isUn(s)?'':' (가속기로 곧 해금)'}">${s}</span>${n?'<sub>'+n+'</sub>':''}`)).join(' + ');
+const cost=()=>8+Math.floor(S.era*1.5);
+const reward=r=>r.sci?20+atoms(r.f)*2+S.era*3:r.main?12+atoms(r.f)*2+S.era*4:4+atoms(r.f)+Math.floor(S.era*1.5);
+const eraItems=()=>S.era<ERAS.length?ERAS[S.era].items:[];
+const ok=f=>maxZ(f)<=top()+LOOK;
+const eraE=()=>ERAS[Math.min(S.era,ERAS.length-1)];
+
+function pickSide(taken){const s=SIDE.filter(i=>!taken.includes(i[0])&&maxZ(i[1])<=top());return s[Math.random()*s.length|0]}
+function nextMain(taken){return eraItems().find(i=>!S.done.includes(i[0])&&!taken.includes(i[0])&&ok(i[1]))}
+function mkReq(it,main){const e=eraE();S.rid++;return{id:S.rid,name:it[0],f:it[1],line:it[2],main,who:e.who[S.rid%e.who.length]}}
+const plain=()=>S.reqs.filter(r=>!r.sci);
+function fill(){
+  for(;;){const taken=S.reqs.map(r=>r.name),m=nextMain(taken);if(!m)break;
+    if(plain().length<3)S.reqs.push(mkReq(m,true));
+    else{const i=S.reqs.findIndex(r=>!r.main&&!r.sci);if(i<0)break;S.reqs.splice(i,1,mkReq(m,true))}}
+  while(plain().length<3)S.reqs.push(mkReq(pickSide(S.reqs.map(r=>r.name)),false))}
+function waitHint(){if(S.ended||S.reqs.some(r=>r.main))return'';const rest=eraItems().filter(i=>!S.done.includes(i[0]));if(!rest.length)return'';
+  const z=Math.min(...rest.map(i=>maxZ(i[1])));
+  return`<div class="req" style="cursor:default"><div class="who">다음 시대 과제</div>새 과제를 받으려면 <b>${z}번 ${KO[z-1]}(${SYM[z-1]})</b>에 가까워져야 해요. 입자가속기로 원소를 계속 해금하세요. (지금 ${top()}번까지)</div>`}
+const visitor=()=>S.reqs.find(r=>r.sci);
+function tickVisit(){const v=visitor();
+  if(v){if(--S.ttl<=0){S.reqs=S.reqs.filter(r=>r!==v);return`${v.who}는 기다리다 떠났어요.`}return''}
+  if(S.ended||S.era<9||Math.random()>.25)return'';
+  const pool=SCI.filter(x=>x[1]===S.era&&!S.met.includes(x[0])&&maxZ(x[3])<=top());if(!pool.length)return'';
+  const x=pool[Math.random()*pool.length|0];S.met.push(x[0]);S.ttl=10;S.rid++;
+  S.reqs.unshift({id:S.rid,name:x[2],f:x[3],line:x[4],sci:true,gift:x[5],who:x[0]});$('badge').textContent='★';$('badge').classList.add('on');
+  return`<b style="color:var(--volt)">★ ${x[0]}</b>이(가) 지구에 찾아왔어요! ${x[2]}을(를) 만들어 주면 선물을 줘요.`}
+
+/* ---------- 주기율표 ---------- */
+function cellPos(z){if(z===1)return[1,1];if(z===2)return[1,18];
+  if(z<=10)return[2,z<=4?z-2:z+8];if(z<=18)return[3,z<=12?z-10:z];
+  if(z<=36)return[4,z-18];if(z<=54)return[5,z-36];
+  if(z<=56)return[6,z-54];if(z<=71)return[9,z-54];if(z<=86)return[6,z-68];
+  if(z<=88)return[7,z-86];if(z<=103)return[10,z-86];return[7,z-100]}
+function needed(){const s=new Set();for(const r of S.reqs)for(const k in parse(r.f))s.add(Z[k]);return s}
+function drawTable(){const nd=needed();let h='';
+  for(let z=1;z<=118;z++){const[r,c]=cellPos(z),u=S.un.includes(z);
+    h+=`<button class="el${u?'':' lock'}${nd.has(z)?' need':''}${z===lastNew||(lastNew&&z===lastNew+1&&S.un.includes(z)&&S._two)?' new':''}" data-z="${z}" style="grid-row:${r};grid-column:${c};${u?'background:'+cat(z)[1]:''}" title="${z}. ${KO[z-1]}${u?'':' (잠김)'}" aria-label="${z}번 ${KO[z-1]}${u?'':' 잠김'}"><span class="z">${z}</span><span class="s">${u?SYM[z-1]:'?'}</span></button>`}
+  h+='<div style="grid-row:8;grid-column:1/-1;height:8px"></div>';
+  $('pt').innerHTML=h}
+$('legend').innerHTML=[...CAT.map(c=>[c[0],c[1]]),['전이 금속','#f2dc8a'],['란타넘족','#ffb8a8'],['악티늄족','#e8a8b8']].map(([n,c])=>`<span><i style="background:${c}"></i>${n}</span>`).join('')+'<span><i style="background:#1a1310"></i>잠김</span><span><i style="outline:2px dashed var(--volt);outline-offset:-4px"></i>의뢰에 필요</span>';
+$('pt').addEventListener('click',e=>{const b=e.target.closest('.el');if(!b)return;const z=+b.dataset.z;
+  if(!S.un.includes(z)){say(`${z}번 ${KO[z-1]}은(는) 아직 잠겨 있어요. 입자가속기로 번호 순서대로 해금돼요.`);return}
+  if(flask.length>=FLASK_MAX){say(`플라스크가 가득 찼어요. 원소는 ${FLASK_MAX}개까지 넣을 수 있어요.`);return}
+  flask.push(SYM[z-1]);drawFlask()});
+
+/* ---------- 플라스크 ---------- */
+function drawFlask(){$('flask').innerHTML=flask.length?flask.map((s,i)=>`<button class="el a" data-i="${i}" style="background:${cat(Z[s])[1]}" aria-label="${KO[Z[s]-1]} 빼기">${s}</button>`).join(''):'<span class="hint">주기율표에서 원소를 눌러 넣어요</span>';
+  const m={};flask.forEach(s=>m[s]=(m[s]||0)+1);
+  $('formula').innerHTML=flask.length?Object.entries(m).map(([s,n])=>s+(n>1?'<sub>'+n+'</sub>':'')).join(''):'&nbsp;'}
+$('flask').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(b){flask.splice(+b.dataset.i,1);drawFlask()}});
+$('clear').onclick=()=>{flask=[];drawFlask()};
+$('make').onclick=()=>{if(!flask.length){say('플라스크가 비어 있어요.');return}
+  const m={};flask.forEach(s=>m[s]=(m[s]||0)+1);const k=keyOf(m);
+  const pr=r=>r.main?2:r.sci?1:0;
+  const cands=S.reqs.filter(r=>keyOf(parse(r.f))===k).sort((a,b)=>pr(b)-pr(a));
+  if(!cands.length){const known=[...ERAS.flatMap(e=>e.items),...SIDE].find(i=>keyOf(parse(i[1]))===k);
+    say(known?`${known[0]}을(를) 만들었지만 지금은 아무도 원하지 않아요.`:'보글보글… 아무 일도 일어나지 않았어요. 의뢰 메모의 화학식을 확인해 보세요.');return}
+  const r=cands[0],g=reward(r);S.energy+=g;S.made++;S.mg=Math.min(3,S.mg+1);S.reqs=S.reqs.filter(x=>x!==r);flask=[];if(sel===r.id)sel=0;
+  let t=`${r.who}에게 <b>${r.name}</b>을(를) 건넸어요! 에너지 +${g}`;
+  if(r.sci){if(r.gift==='energy')S.energy+=40;else S[r.gift]=1;t+=` <br><b style="color:var(--volt)">★ 선물: ${GIFT[r.gift]}</b>`}
+  else{const v=tickVisit();if(v)t+='<br>'+v}
+  if(r.main){S.done.push(r.name);
+    if(S.done.length>=eraItems().length){S.era++;S.done=[];S.reqs=[];
+      if(S.era>=ERAS.length){S.ended=true;S.era=ERAS.length;fill();drawFlask();render();save();showEnd();return}
+      t+=` <br>지구가 <b style="color:var(--sky)">${ERAS[S.era].n}</b>로 넘어갔어요! 지구를 눌러 보세요.`;$('badge').classList.add('on')}}
+  fill();drawFlask();say(t);render();save()};
+
+/* ---------- 의뢰 카드 ---------- */
+const reqHTML=r=>`<div class="req${r.main?' main':''}${r.sci?' sci':''}${r.id===sel?' sel':''}" data-id="${r.id}"><div class="who">${r.main?'<span class="tag">시대 과제</span>':''}${r.sci?`<span class="tag sc">★ 과학자 방문 · ${S.ttl}턴 남음</span>`:''}${r.who}</div><div class="ttl"><b>${r.name}</b><span class="rw">에너지 +${reward(r)}</span></div><div class="f">${fmt(r.f)}</div><div class="who">"${r.line}"</div>${r.sci?`<div class="who" style="color:var(--volt)">선물: ${GIFT[r.gift]}</div>`:''}</div>`;
+const pickReq=e=>{const c=e.target.closest('[data-id]');if(!c)return;const id=+c.dataset.id;sel=sel===id?0:id;render()};
+$('memo').addEventListener('click',pickReq);$('mReqs').addEventListener('click',pickReq);$('bubs').addEventListener('click',pickReq);
+
+/* ---------- 입자가속기 (타이밍 미니 게임 포함) ---------- */
+const nextZ=()=>top()<118?top()+1:0;
+const accIdle=()=>{const z=nextZ();$('accres').innerHTML=z?`다음 해금 원소: <b>${z}번 ${KO[z-1]} (${SYM[z-1]})</b><br>성공 확률 75%. 가동 중 노란 막대가 초록 칸에 왔을 때 <b>충돌!</b>을 누르면 반드시 성공해요.`:'118개 원소를 모두 해금했어요!'};
+const runCost=()=>S.free?0:cost();
+const ACC_MS=2200;
+$('run').onclick=()=>{
+  if(accAnim){if(timed===null){const p=markPos(performance.now());timed=Math.abs(p-.5)<.09;
+      $('accres').innerHTML=timed?'<b style="color:var(--ok)">완벽한 충돌!</b> 이번 가동은 반드시 성공해요.':'아쉬워요, 초록 칸을 벗어났어요. 그래도 75% 확률은 남아 있어요.';$('run').disabled=true}return}
+  const c=runCost();if(S.energy<c||!nextZ())return;S.energy-=c;S.free=0;S.runs++;timed=null;render();accAnim=performance.now();
+  $('tbar').classList.add('on');$('run').textContent='충돌!';$('run').disabled=false;
+  $('accres').textContent='가속 중… 노란 막대가 초록 칸에 올 때 충돌!';
+  setTimeout(()=>{accAnim=0;$('tbar').classList.remove('on');if(timed)S.perfect++;
+    const hit=timed||S.sure||S.fails>=2||Math.random()<.75;S.sure=0;const z=hit?nextZ():0;
+    if(z){S.un.push(z);let z2=0;if(S.dbl&&nextZ()){z2=nextZ();S.un.push(z2);S.dbl=0}S.hits++;S.fails=0;lastNew=z;S._two=!!z2;fill();const v=tickVisit();
+      say(`입자가속기에서 새 원소 <b>${z}번 ${KO[z-1]} (${SYM[z-1]})</b>${z2?`와 <b>${z2}번 ${KO[z2-1]}</b>`:''}를 찾았어요!`+(v?'<br>'+v:''));render();
+      $('accres').innerHTML=`<b style="color:var(--volt)">성공!</b> ${z}번 <b>${KO[z-1]} (${SYM[z-1]})</b>${z2?` + ${z2}번 ${KO[z2-1]}`:''} 해금!`+(nextZ()?`<br>다음: ${nextZ()}번 ${KO[nextZ()-1]}`:'')}
+    else{S.fails++;const v=tickVisit();if(v)say(v);render();$('accres').textContent=`충돌은 했지만 새 원소는 나오지 않았어요. (연속 실패 ${S.fails}번, 다음 시도는 ${S.fails>=2?'반드시 성공':'75%'})`}
+    save();setTimeout(()=>{lastNew=0;S._two=false},3000)},ACC_MS)};
+function markPos(now){const p=((now-accAnim)/650)%2;return p<1?p:2-p}
+
+/* ---------- 미니 게임: 원소 퀴즈, 짝 맞추기 ---------- */
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const pickZ=(n,ex=[])=>shuffle(S.un.filter(z=>!ex.includes(z))).slice(0,n);
+const mgReward=n=>n*(4+Math.floor(S.era/2));
+let Q=null,M=null;
+function openMg(html){$('mgBody').innerHTML=html;$('mgModal').classList.add('on')}
+function closeMg(){$('mgModal').classList.remove('on');Q=M=null;render();save()}
+$('mgQuiz').onclick=()=>{if(S.mg<1)return;S.mg--;save();
+  Q={i:0,right:0,qs:pickZ(5).map(z=>{const t=Math.random()*3|0,opts=shuffle([z,...pickZ(3,[z])]);return{z,t,opts}})};quiz()};
+function quiz(){const q=Q.qs[Q.i];const ask=[`기호 <b>${SYM[q.z-1]}</b>는 어떤 원소일까요?`,`<b>${KO[q.z-1]}</b>의 원소 기호는?`,`원자번호 <b>${q.z}번</b> 원소는?`][q.t];
+  const lab=z=>q.t===0?KO[z-1]:SYM[z-1];
+  openMg(`<div class="mhead"><h2 style="margin:0">원소 퀴즈 ${Q.i+1}/5</h2><span class="era">맞힌 수 ${Q.right}</span></div><p class="mgq">${ask}</p><div class="mgopts">${q.opts.map(z=>`<button data-z="${z}">${lab(z)}</button>`).join('')}</div>`);
+  $('mgBody').querySelector('.mgopts').onclick=e=>{const b=e.target.closest('button');if(!b||Q.lock)return;Q.lock=1;const good=+b.dataset.z===q.z;if(good)Q.right++;
+    b.classList.add(good?'right':'wrong');$('mgBody').querySelector(`[data-z="${q.z}"]`).classList.add('right');
+    setTimeout(()=>{Q.lock=0;Q.i++;if(Q.i<5)quiz();else{const g=mgReward(Q.right);S.energy+=g;if(Q.right===5)S.mgWins++;
+      openMg(`<h2>퀴즈 끝!</h2><p>5문제 중 <b>${Q.right}</b>개 맞혔어요. 에너지 <b style="color:var(--volt)">+${g}</b></p><button class="go" id="mgDone">돌아가기</button>`);$('mgDone').onclick=closeMg;$('mgDone').focus()}},700)}}
+$('mgPair').onclick=()=>{if(S.mg<1)return;S.mg--;save();
+  const zs=pickZ(6);M={cards:shuffle(zs.flatMap(z=>[{z,f:SYM[z-1]},{z,f:KO[z-1]}])),up:[],done:new Set(),moves:0};pair()};
+function pair(){openMg(`<div class="mhead"><h2 style="margin:0">짝 맞추기</h2><span class="era">원소 기호와 이름을 짝지어요 · ${M.moves}번 뒤집음</span></div><div class="cards">${M.cards.map((c,i)=>`<button data-i="${i}" class="${M.done.has(c.z)?'done':M.up.includes(i)?'up':''}" ${M.done.has(c.z)?'disabled':''}>${M.done.has(c.z)||M.up.includes(i)?c.f:'?'}</button>`).join('')}</div>`);
+  $('mgBody').querySelector('.cards').onclick=e=>{const b=e.target.closest('button');if(!b||M.lock)return;const i=+b.dataset.i;if(M.up.includes(i))return;M.up.push(i);
+    if(M.up.length===2){M.moves++;const[a,c]=M.up.map(k=>M.cards[k]);
+      if(a.z===c.z){M.done.add(a.z);M.up=[]}else{M.lock=1;pair();setTimeout(()=>{M.up=[];M.lock=0;pair()},800);return}}
+    if(M.done.size===6){const g=mgReward(Math.max(2,12-Math.max(0,M.moves-6)));S.energy+=g;if(M.moves<=8)S.mgWins++;
+      openMg(`<h2>다 맞췄어요!</h2><p>${M.moves}번 만에 6쌍을 찾았어요. 에너지 <b style="color:var(--volt)">+${g}</b></p><button class="go" id="mgDone">돌아가기</button>`);$('mgDone').onclick=closeMg;$('mgDone').focus();return}
+    pair()}}
+$('mgModal').onclick=e=>{if(e.target.id==='mgModal'&&!Q&&!M)closeMg()};
+
+/* ---------- 렌더 ---------- */
+function say(h){$('msg').innerHTML=h;$('msg').classList.remove('flash');void $('msg').offsetWidth;$('msg').classList.add('flash')}
+const eraTitle=()=>S.ended?'25세기 이후':eraE().n,eraYear=()=>S.ended?'주기율표 완성':eraE().y;
+function render(){
+  $('eraName').textContent=eraTitle();$('eraYear').textContent=eraYear();
+  $('eraProg').textContent=S.ended?'완료':`${S.done.length}/${eraItems().length} · ${S.era+1}/${ERAS.length}번째 시대`;
+  $('energy').textContent=S.energy;
+  $('memo').innerHTML=waitHint()+S.reqs.map(reqHTML).join('');
+  if(!accAnim){const c=runCost();$('run').textContent=S.free?'가동하기 (무료!)':`가동하기 (에너지 ${c})`;$('run').disabled=S.energy<c||!nextZ()}
+  $('buffs').innerHTML=['sure','free','dbl'].filter(k=>S[k]).map(k=>`<span class="tag">★ ${GIFT[k]}</span>`).join(' ');
+  $('pips').innerHTML=[0,1,2].map(i=>`<i class="${i<S.mg?'on':''}"></i>`).join('');$('mgQuiz').disabled=$('mgPair').disabled=S.mg<1||S.un.length<8;
+  drawTable();if($('earthModal').classList.contains('on'))drawModal()}
+/* 의뢰인은 정해진 자리에 서서 조명을 받아요: 일반 3자리 + 과학자 1자리 */
+const SLOTS=[22,60,98],SCI_X=136;
+function drawModal(){const tot=eraItems().length;
+  $('mTitle').textContent=S.ended?'25세기 이후의 지구':`${eraE().n}의 지구`;$('mSub').textContent=`${eraYear()} · 조명 받는 사람을 누르면 의뢰가 표시돼요`;
+  $('mProg').style.width=S.ended?'100%':(S.done.length/tot*100)+'%';
+  $('mProgT').textContent=S.ended?'모든 시대를 지나왔어요.':`다음 시대까지 시대 과제 ${S.done.length}/${tot} · 전체 ${ERAS.length}개 시대 중 ${S.era+1}번째`;
+  $('mReqs').innerHTML=waitHint()+S.reqs.map(reqHTML).join('');
+  const pl=plain().slice(0,3),v=visitor();
+  $('bubs').innerHTML=pl.map((r,i)=>bub(r,SLOTS[i])).join('')+(v?bub(v,SCI_X):'')}
+const bub=(r,x)=>`<div class="bub${r.main?' main':''}${r.sci?' sci':''}${r.id===sel?' sel':''}" data-id="${r.id}" style="left:${(x+3.5)/160*100}%;top:${43/90*100}%">${r.sci?'★ ':''}${r.name}<small>${r.f.replace(/\+/g,' + ')}</small></div>`;
+
+$('earthBtn').onclick=()=>{$('earthModal').classList.add('on');$('badge').classList.remove('on');$('badge').textContent='!';drawModal();$('close').focus()};
+$('close').onclick=()=>$('earthModal').classList.remove('on');
+$('earthModal').onclick=e=>{if(e.target.id==='earthModal')$('earthModal').classList.remove('on')};
+const anyOther=()=>$('endModal').classList.contains('on')||$('mgModal').classList.contains('on');
+const toggleEarth=()=>{if(anyOther())return;if($('earthModal').classList.contains('on'))$('earthModal').classList.remove('on');else $('earthBtn').click()};
+const isSpace=e=>e.code==='Space'||e.key===' ';
+addEventListener('keydown',e=>{if(keyOn&&isSpace(e)&&!anyOther()&&!(e.target.closest&&e.target.closest('input,textarea'))){e.preventDefault();if(!e.repeat)toggleEarth()}
+  if(e.key==='Escape'){$('earthModal').classList.remove('on');$('endModal').classList.remove('on');if($('mgModal').classList.contains('on')&&!Q&&!M)closeMg()}},true);
+addEventListener('keyup',e=>{if(keyOn&&isSpace(e)&&!anyOther())e.preventDefault()},true);
+const keyLabel=()=>{$('keyBtn').textContent='스페이스로 지구 열기: '+(keyOn?'켬':'끔');$('keyBtn').setAttribute('aria-pressed',keyOn)};
+$('keyBtn').onclick=()=>{keyOn=!keyOn;try{localStorage.setItem('element-civ-key',keyOn?'on':'off')}catch(e){}keyLabel();$('keyBtn').blur()};keyLabel();
+function showEnd(){const min=Math.max(1,Math.round((Date.now()-S.start)/60000));
+  $('endStats').innerHTML=[['플레이 시간',min+'분'],['만들어 준 물건',S.made+'개'],['가속기 가동',S.runs+'번'],['완벽한 충돌',S.perfect+'번'],['만난 과학자',S.met.length+'명'],['해금한 원소',S.un.length+'/118']].map(([a,b])=>`<div>${a}<b>${b}</b></div>`).join('');
+  $('endModal').classList.add('on')}
+$('cont').onclick=()=>{$('endModal').classList.remove('on');say('25세기 지구예요. 사람들의 부탁과 미니 게임은 계속돼요!')};
+const doReset=()=>{const b=$('reset');if(b.dataset.c!=='1'&&!$('endModal').classList.contains('on')){b.dataset.c='1';b.textContent='정말 처음부터? 한 번 더 누르기';setTimeout(()=>{b.dataset.c='';b.textContent='처음부터'},3000);return}
+  S=fresh();flask=[];sel=0;$('endModal').classList.remove('on');fill();drawFlask();render();accIdle();save();intro()};
+$('reset').onclick=doReset;$('reset2').onclick=doReset;
+
+/* ---------- 도트 그래픽 ---------- */
+const P=['..hhh..','.hhhhh.','.hsess.','.sssss.','..sss..','.ccccc.','scccccs','s.ccc.s','..c.c..','..s.s..','.ss.ss.'];
+const P2=['..hhh..','.hhhhh.','.hsess.','.sssss.','..sss..','.ccccc.','scccccs','s.ccc.s','..c.c..','.s...s.','ss...ss'];
+const PW=['.hhhhh.','hhhhhhh','hhsessh','h.sssss','..sss..','.ccccc.','scccccs','s.ccc.s','..ccc..','..s.s..','.ss.ss.'];/* 과학자: 큰 머리(가발) */
+/* 장면별 옷 색 (0 동굴 1 움집 2 농촌 3 성 4 공장 5 전기 6 도시 7 정보 8 친환경 9 미래 10 우주 11 신전 12 항구) */
+const CLOTH=['#8a5a2b','#b0803a','#6e6458','#8a3a3a','#3a3a4a','#7a5038','#3a6ab0','#d04a6a','#2aa0a0','#e8e8f0','#8ac8ff','#ece4d2','#2a4a7a'];
+const HAIR=['#2b1a10','#4a2a14','#1a1a1a','#7a4a20','#c08a40'];const SKIN=['#f1c27d','#c68642','#8d5524','#e0ac69'];
+const people=Array.from({length:9},(_,i)=>({x:10+i*17+Math.random()*8,y:55+(i%2),d:i%2?1:-1,v:.06+Math.random()*.06,s:SKIN[i%4],h:HAIR[i%5]}));
+const STARS=Array.from({length:40},(_,i)=>[(i*37)%160,(i*53)%50,i%3]);
+function R(c,x,y,w,h,col){c.fillStyle=col;c.fillRect(Math.round(x),Math.round(y),w,h)}
+function spr(c,a,x,y,pal,flip){a.forEach((row,j)=>{for(let i=0;i<row.length;i++){const k=row[flip?row.length-1-i:i];if(k!=='.')R(c,x+i,y+j,1,1,pal[k])}})}
+function tri(c,cx,y,w,h,col){for(let j=0;j<h;j++){const hw=Math.round(w/2*j/h);R(c,cx-hw,y+j,hw*2+1,1,col)}}
+function disc(c,cx,cy,r,col){for(let y=-r;y<=r;y++){const w=Math.round(Math.sqrt(r*r-y*y));R(c,cx-w,cy+y,w*2+1,1,col)}}
+function fire(c,x,y,t){R(c,x-3,y+3,7,2,'#6a3a1a');const f=Math.sin(t/120)>0;R(c,x-2,y,5,3,'#ff7a2a');R(c,x-1,y-2+(f?0:1),3,3,'#ffb02a');R(c,x,y-3+(f?1:0),1,2,'#fff2a0')}
+function cone(c,x,col,strong){c.save();for(let y=0;y<70;y++){const hw=2+y/70*10;c.globalAlpha=(strong?.26:.15)*(0.4+y/70*.6);c.fillStyle=col;c.fillRect(Math.round(x+3.5-hw),y,Math.round(hw*2),1)}
+  c.globalAlpha=strong?.55:.35;c.fillStyle=col;c.fillRect(Math.round(x-6),68,20,2);c.fillRect(Math.round(x-3),70,14,1);c.restore()}
+function city(c,sc,t){const B=sc===6?[[4,20,34],[26,16,46],[44,22,28],[70,14,40],[88,24,32],[116,18,44],[138,20,30]]:[[2,18,52],[22,14,60],[38,20,40],[62,12,62],[78,22,48],[104,16,58],[124,20,44],[146,14,54]];
+  for(const[x,w,h]of B){R(c,x,66-h,w,h,sc>=8?'#5a8ab0':sc===7?'#6a7a8e':'#8a8a92');for(let y=66-h+3;y<62;y+=5)for(let k=x+2;k<x+w-2;k+=4)R(c,k,y,2,2,(k*y)%7<2?'#ffe88a':sc>=8?'#a8e0ff':'#c8d4e0');if(sc===8)R(c,x,66-h-2,w,2,'#5aa04a')}
+  R(c,0,76,160,8,'#3a3a40');for(let x=(t/20)%12-12;x<160;x+=12)R(c,x,79,6,1,'#e8e8e0');const cx=((t/15)%200)-30;R(c,cx,72,14,5,sc>=8?'#3ab0a0':'#d84a3a');R(c,cx+3,69,8,3,sc>=8?'#3ab0a0':'#d84a3a');R(c,cx+2,77,3,2,'#1a1a1a');R(c,cx+9,77,3,2,'#1a1a1a');
+  if(sc>=8){const tx=12,ty=20;R(c,tx,ty,2,46,'#eef');for(let k=0;k<3;k++){const a=t/400+k*2.094;for(let r=1;r<12;r++)R(c,tx+1+Math.cos(a)*r,ty+Math.sin(a)*r,1,1,'#fff')}}}
+function scene(c,sc,t,era){
+  const SK=[['#7ec8ff','#a8dcff','#d4efff'],['#7ec8ff','#a8dcff','#d4efff'],['#79bff5','#a3d6fb','#cfeaff'],['#6ab8f2','#9ad0f8','#cce8ff'],['#8e8e84','#aaa696','#c9c2a8'],['#6aa8e0','#94c4ec','#c4e0f6'],['#5aa8f0','#8cc8f8','#c0e4ff'],['#4a9ae8','#7cbcf4','#b4dcff'],['#4aa8f8','#80c8ff','#c8ecff'],['#3ab8d8','#7ad8e8','#c8f4f0'],['#140c34','#2c1c5c','#5a3a88'],['#78c4f8','#a8dcfc','#f0e6c8'],['#70b8f0','#a0d4f8','#d8ecf8']][sc];
+  R(c,0,0,160,22,SK[0]);R(c,0,22,160,22,SK[1]);R(c,0,44,160,24,SK[2]);
+  if(sc===10){for(const[x,y,k]of STARS)R(c,x,y,1,1,k?'#fff':'#ffe8a0');disc(c,124,16,10,'#c86a4a');R(c,114,15,22,1,'#e8a888');R(c,108,17,34,1,'#ffd8b8')}
+  else{const sun=sc===4?'#e8e0b0':'#fff1a0';R(c,128,10,8,8,sun);R(c,126,12,12,4,sun);tri(c,30,34,60,32,'#8aa6b8');tri(c,100,40,70,26,'#9ab4c4')}
+  if(sc===12){R(c,0,54,160,12,'#3a7ac0');for(let x=(t/30)%8;x<160;x+=8)R(c,x,57+(x%3),3,1,'#8ac0f0');const sx=150-((t/25)%200);R(c,sx,50,18,4,'#6a3a1a');R(c,sx+2,54,14,1,'#4a2a10');R(c,sx+8,34,1,16,'#4a2a10');tri(c,sx+8,36,12,12,'#f8f4e8');R(c,sx+8,32,4,2,'#d03a3a')}
+  R(c,0,66,160,24,sc===10?'#4a8a5a':'#5aa04a');R(c,0,66,160,2,sc===10?'#6aaa7a':'#78c060');for(let x=3;x<160;x+=11)R(c,x,72+(x%3)*4,2,1,'#3f7f34');
+  if(sc===0){for(let x=2;x<=46;x++){const h=Math.sqrt(Math.max(0,484-(x-24)**2));R(c,x,66-h,1,h,x>36?'#6a6660':'#7d7a74')}
+    for(let x=17;x<=31;x++){const h=Math.sqrt(Math.max(0,64-(x-24)**2));R(c,x,66-h,1,h,'#2a2420')}fire(c,118,60,t)}
+  if(sc===1||sc===2){for(const hx of[12,140]){R(c,hx-7,57,15,9,'#a0703a');R(c,hx-2,60,4,6,'#3a2414');tri(c,hx,46,20,11,'#c8a050')}fire(c,118,60,t);
+    if(sc===2){for(let r=0;r<3;r++)for(let x=124;x<158;x+=3)R(c,x,73+r*4,2,2,'#e8c84a')}}
+  if(sc===11){tri(c,48,26,80,12,'#e4ddd0');R(c,8,38,82,4,'#efe9dc');for(let x=12;x<88;x+=10){R(c,x,42,5,22,'#f3efe6');R(c,x+4,42,1,22,'#cfc7b8')}R(c,6,64,86,2,'#d8d0c0');
+    R(c,140,46,3,20,'#6a4a2a');disc(c,141,42,8,'#6a9a4a');disc(c,138,40,4,'#8aba5a')}
+  if(sc===3){R(c,8,40,64,26,'#b8b2a6');for(const tx of[4,64])R(c,tx,30,12,36,'#a8a294');for(let x=8;x<72;x+=6)R(c,x,37,3,3,'#b8b2a6');
+    for(const tx of[4,64])for(let x=tx;x<tx+12;x+=4)R(c,x,27,2,3,'#a8a294');R(c,34,52,12,14,'#3a2a1a');R(c,10,22,1,8,'#3a2a1a');R(c,11,22+(Math.sin(t/200)>0?0:1),6,3,'#d03a3a');
+    R(c,126,58,14,8,'#d8c8a0');tri(c,133,50,16,8,'#c84a3a')}
+  if(sc===12){for(const hx of[6,28]){R(c,hx,50,18,16,'#f0e8d8');for(const k of[0,8,17])R(c,hx+k,50,1,16,'#5a3a20');R(c,hx,57,18,1,'#5a3a20');tri(c,hx+9,40,22,10,'#b84a3a')}
+    const wx=140;R(c,wx-3,46,7,20,'#d8c8a8');tri(c,wx,40,10,6,'#8a5a3a');for(let k=0;k<4;k++){const a=t/500+k*Math.PI/2;for(let r=1;r<12;r++)R(c,wx+Math.cos(a)*r,43+Math.sin(a)*r,1,1,'#5a3a20')}}
+  if(sc===4){for(const[x,w,h]of[[6,30,22],[38,36,28],[78,24,18]])R(c,x,66-h,w,h,'#9a4a3a');for(const[x,h]of[[14,34],[50,42],[62,38]]){R(c,x,66-h,5,h-20,'#7a3a2a');
+    for(let k=0;k<4;k++){const p=((t/40+k*25+x)%100)/100;R(c,x-1+p*10,66-h-4-p*24,4+p*4,3+p*3,'#7d7d78')}}
+    for(let x=0;x<160;x+=6)R(c,x,80,3,2,'#5a3a2a');R(c,0,79,160,1,'#4a4a4a');R(c,0,83,160,1,'#4a4a4a')}
+  if(sc===5){for(let i=0;i<5;i++){const x=6+i*32;R(c,x,50,18,16,['#c87a5a','#d8b080','#a8806a'][i%3]);tri(c,x+9,42,22,8,'#6a3a2a');R(c,x+3,54,4,4,'#ffe88a');R(c,x+11,54,4,4,'#ffe88a')}
+    for(let x=10;x<160;x+=40){R(c,x,30,2,36,'#5a4030');R(c,x-4,31,10,1,'#5a4030')}for(let x=0;x<160;x++)R(c,x,32+Math.round(Math.sin(x/40*Math.PI)**2*3),1,1,'#2a2a2a')}
+  if(sc>=6&&sc<=8)city(c,sc,t);
+  if(sc===9){for(const[x,w,h]of[[4,16,50],[26,12,58],[44,18,44],[100,14,56],[120,20,48],[146,12,60]]){R(c,x,66-h,w,h,'#f4f6f8');R(c,x+w-3,66-h,3,h,'#cfd8e0');disc(c,x+w/2,66-h,w/2-1,'#5ab05a');for(let y=66-h+6;y<62;y+=6)R(c,x+2,y,w-5,2,'#8ad0e8')}
+    R(c,0,40,160,3,'#d8e0e8');R(c,0,43,160,1,'#a8b0b8');const mx=((t/8)%220)-50;R(c,mx,36,36,4,'#ffffff');R(c,mx+30,36,6,4,'#3ab0d0');
+    for(let k=0;k<3;k++){const fx=((t/(12+k*5)+k*60)%200)-20,fy=12+k*8;R(c,fx,fy,8,3,['#ff7a5a','#ffd84a','#7ad0ff'][k]);R(c,fx+2,fy-1,4,1,'#e8f8ff')}}
+  if(sc===10){for(const[dx,r]of[[20,14],[58,10],[118,16]]){c.save();c.globalAlpha=.45;disc(c,dx,66,r,'#bfe8ff');c.restore();R(c,dx-r,65,r*2+1,1,'#e8f8ff')}
+    for(const[x,w,h]of[[36,8,44],[86,10,56],[140,8,40]]){R(c,x,66-h,w,h,'#b8c8e8');R(c,x+w-2,66-h,2,h,'#8898c0');for(let y=66-h+4;y<62;y+=6)R(c,x+2,y,w-4,1,'#ffe8a0')}
+    R(c,96,0,1,66,'#d8d8f0');const ey=60-((t/20)%60);R(c,94,ey,5,4,'#ffd84a');
+    const sx=((t/10)%240)-40;R(c,sx,8,16,3,'#e8e8f8');R(c,sx+12,7,5,5,'#a8b8d8');R(c,sx-4,9,4,1,'#ff9a4a');R(c,sx-7,9,3,1,'#ffd84a')}
+  /* 돌아다니는 사람들 (배경) */
+  const sel_=sel,pal=k=>({h:people[k].h,s:people[k].s,e:'#1a1010',c:CLOTH[sc]});
+  const n=Math.min(2+Math.floor(era/4),7);for(let i=0;i<n;i++){const p=people[i];p.x+=p.d*p.v;if(p.x<2||p.x>150)p.d*=-1;spr(c,Math.floor(t/240+i)%2?P:P2,p.x,p.y-1,pal(i),p.d<0)}
+  /* 조명 받는 의뢰인 */
+  const pl=plain().slice(0,3);pl.forEach((r,i)=>{const x=SLOTS[i];cone(c,x,r.main?'#fff0b0':'#ffffff',r.id===sel_);
+    const bobY=Math.floor(t/400+i)%2;spr(c,P,x,58-bobY+ (r.id===sel_?-1:0),pal(i+3),i===2)});
+  const v=visitor();if(v){cone(c,SCI_X,'#ffd84a',true);spr(c,PW,SCI_X,57-(Math.floor(t/300)%2),{h:'#f4f4f4',s:'#f1c27d',e:'#1a1010',c:'#6a3aa8'},true);
+    for(let k=0;k<4;k++){const a=t/300+k*1.57;R(c,SCI_X+3+Math.cos(a)*8,52+Math.sin(a)*4,1,1,'#fff6a0')}}}
+function earth(c,t,era){c.clearRect(0,0,24,24);const off=t/900;
+  for(let y=0;y<24;y++)for(let x=0;x<24;x++){const dx=x-11.5,dy=y-11.5,d=dx*dx+dy*dy;if(d>132)continue;
+    const lon=x+off*3;const n=Math.sin(lon*.55)+Math.sin(y*.7+lon*.21)+Math.sin((lon+y)*.33);const land=n>.9;
+    let col=land?'#4caf50':'#2f7fd6';if(land&&era>=4&&((Math.floor(lon)*7+y*3)%(era>=22?5:11)===0))col=era>=22?'#ffe066':'#9a8a7a';
+    if(y<3||y>20)col='#e8f4ff';if(dx>4&&d>60)col=land?'#3a8a3e':'#2566b0';if(d>110)col='#1d4f8c';R(c,x,y,1,1,col)}
+  if(era>=26){for(let x=0;x<24;x++)R(c,x,12+Math.round((x-12)/6),1,1,'#e8e0ff')}}
+function acc(c,t){c.fillStyle='#0b0f18';c.fillRect(0,0,96,48);const run=accAnim?(t-accAnim)/ACC_MS:0;
+  for(let a=0;a<64;a++){const th=a/64*Math.PI*2;R(c,48+Math.cos(th)*36,24+Math.sin(th)*17,2,2,'#3a4a6a')}
+  R(c,6,22,8,5,'#6a5a4a');R(c,82,22,8,5,'#6a5a4a');
+  const sp=accAnim?.004+run*.03:.0015;for(const k of[0,Math.PI]){const th=t*sp+k;for(let tr=0;tr<6;tr++){const q=th-tr*.08*(accAnim?2:1);R(c,48+Math.cos(q)*36,24+Math.sin(q)*17,2,2,tr?'#4a8adf':'#ffd84a')}}
+  if(accAnim&&run>.8){const r=(run-.8)*60;for(let a=0;a<12;a++){const th=a/12*Math.PI*2;R(c,48+Math.cos(th)*r,24+Math.sin(th)*r*.6,2,2,'#fff6c0')}}}
+const ctxE=$('earth').getContext('2d'),ctxS=$('scene').getContext('2d'),ctxA=$('acc').getContext('2d'),ctxEnd=$('endScene').getContext('2d');
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function frame(now){const t=still?0:now;earth(ctxE,t,S.ended?28:S.era);acc(ctxA,now);
+  if(accAnim)$('tmark').style.left=`calc(${markPos(now)*100}% - 3px)`;
+  if($('earthModal').classList.contains('on'))scene(ctxS,S.ended?10:eraE().sc,t,S.era);
+  if($('endModal').classList.contains('on'))scene(ctxEnd,10,t,28);
+  requestAnimationFrame(frame)}
+
+function intro(){say('지구에 원시인들이 살기 시작했어요. 왼쪽 위 <b style="color:var(--sky)">지구</b>를 누르거나 <b>스페이스</b>를 눌러 그들의 부탁을 들어 보세요.');$('badge').classList.add('on')}
+fill();drawFlask();render();accIdle();save();
+if(S.fresh){S.fresh=false;save();intro()}else say(S.ended?'25세기 지구예요. 사람들의 부탁과 미니 게임은 계속돼요!':`다시 오셨네요! 지금은 <b style="color:var(--sky)">${eraE().n}</b>예요.`);
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
