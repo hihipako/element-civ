@@ -124,6 +124,11 @@ h2{font-size:18px;margin:0 0 10px;font-weight:700}
 .cards button{aspect-ratio:4/3;min-height:0;font-size:17px;padding:4px;background:#5a4334}
 .cards button.up{background:#fff1c8;color:#1d140e}
 .cards button.done{background:#3a7a44;color:#fff;opacity:.85}
+.powrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;border:3px solid var(--edge);background:#2a1f19;padding:8px 10px;margin-bottom:8px}
+.powrow b{font-weight:400}.powrow small{grid-column:1/-1;color:var(--mute);font-size:12px;line-height:1.45}
+.powrow button{min-height:38px;padding:0 10px;font-size:13px}
+.lv{display:inline-flex;gap:2px;margin-left:6px;vertical-align:middle}.lv i{width:7px;height:10px;background:#1a1310;border:1px solid var(--edge)}.lv i.on{background:var(--volt)}
+#war{width:100%;background:#7a2a24}
 .pips{display:flex;gap:6px;margin:4px 0 10px}.pips i{width:16px;height:16px;border:3px solid var(--edge);background:#1a1310}.pips i.on{background:var(--volt)}
 @media(max-width:960px){.lab{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.lab>.col:last-child{grid-column:1/-1;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}header{grid-template-columns:auto minmax(0,1fr)}header .stat{grid-column:1/-1}}
 @media(max-width:780px){.pt{min-width:0;gap:2px;grid-template-columns:repeat(18,minmax(0,1fr))}
@@ -169,6 +174,13 @@ h2{font-size:18px;margin:0 0 10px;font-weight:700}
       <p class="era" style="margin:0">물건을 하나 만들어 줄 때마다 기회가 1번 생겨요 (최대 3번)</p>
       <div class="pips" id="pips"></div>
       <div class="row"><button id="mgQuiz">원소 퀴즈</button><button id="mgPair">짝 맞추기</button></div>
+    </div>
+    <div class="box">
+      <h2>국력</h2>
+      <p class="era" style="margin:0 0 8px;font-size:14px">남은 에너지로 나라를 키워요 (최대 Lv10)</p>
+      <div id="pow"></div>
+      <button id="war"></button>
+      <p class="era" id="warTxt" style="font-size:13px;margin:6px 0 0"></p>
     </div>
   </div>
 </div>
@@ -327,10 +339,11 @@ const clamp=v=>Math.max(0,Math.min(100,Math.round(v)));
 const KEY='element-civ-v5',EKEY='element-civ-endings';
 let S;
 function fresh(){return{v:5,un:Array.from({length:20},(_,i)=>i+1),energy:10,era:0,goal:null,offer:null,prog:0,reqs:[],rid:0,runs:0,hits:0,fails:0,made:0,declined:0,start:Date.now(),over:null,fresh:true,
-  met:[],ttl:0,sure:0,free:0,dbl:0,mg:1,poll:5,mood:60,tp:{c:0,t:0,e:0,i:0,m:0},hist:0,histN:0,used:[],evs:[],evq:[],alien:false,metAlien:false,goals:[]}}
+  met:[],ttl:0,sure:0,free:0,dbl:0,mg:1,poll:5,mood:60,tp:{c:0,t:0,e:0,i:0,m:0},hist:0,histN:0,used:[],evs:[],evq:[],alien:false,metAlien:false,goals:[],pow:{m:0,t:0,g:0},warEra:-1,wins:0,losses:0}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||S.v!==5)S=fresh();
+if(!S.pow)Object.assign(S,{pow:{m:0,t:0,g:0},warEra:-1,wins:0,losses:0});
 let found=[];try{found=JSON.parse(localStorage.getItem(EKEY))||[]}catch(e){}
 let keyOn=true;try{keyOn=localStorage.getItem('element-civ-key')!=='off'}catch(e){}
 let flask=[],lastNew=0,accAnim=0,sel=0;
@@ -342,11 +355,12 @@ const real=()=>S.histN?S.hist/S.histN:1;
 const dom=()=>KS.reduce((a,b)=>S.tp[b]>S.tp[a]?b:a,'c');
 const done=()=>!!S.over;
 const fmt=f=>f.split('+').map(p=>p.replace(/([A-Z][a-z]?)(\d*)/g,(m,s,n)=>`<span class="${isUn(s)?'':'lk'}" title="${KO[Z[s]-1]}${isUn(s)?'':' (가속기로 곧 해금)'}">${s}</span>${n?'<sub>'+n+'</sub>':''}`)).join(' + ');
-const cost=()=>Math.floor((8+S.era*1.5)*(S.goal==='t'?.75:1));
+const cost=()=>Math.floor((8+S.era*1.5)*(S.goal==='t'?.75:1)*(1-.03*S.pow.t));
+const accP=()=>Math.min(.95,.75+.02*S.pow.t);
 const MULT={e:1.2,i:1.5,m:1.3};
 const reward=r=>Math.round((r.sci?20+atoms(r.f)*2+S.era*3:r.k===S.goal?12+atoms(r.f)*2+S.era*3:5+atoms(r.f)+S.era*1.5)*(r.sci?1:MULT[r.k]||1));
-const moodGain=r=>r.sci?5:r.k==='c'?4:r.k==='m'?0:2;
-const DECLINE=r=>r.sci?3:6;
+const moodGain=r=>(r.sci?5:r.k==='c'?4:r.k==='m'?0:2)+(S.pow.g>=5?1:0);
+const DECLINE=r=>Math.max(1,(r.sci?3:6)-Math.floor(S.pow.g/2));
 
 /* ---------- 의뢰 고르기 ---------- */
 const plain=()=>S.reqs.filter(r=>!r.sci);
@@ -386,13 +400,15 @@ $('goalBody').addEventListener('click',e=>{const b=e.target.closest('[data-k]');
   render();save();if(!checkMeters())nextEvent()});
 
 /* ---------- 사건 ---------- */
-function nextEvent(){if(done()||!S.evq.length)return false;const v=EV.find(x=>x.id===S.evq[0]);
-  const fx=[v.energy&&`에너지 ${v.energy>0?'+':''}${v.energy}`,v.poll&&`오염 ${v.poll>0?'+':''}${v.poll}`,v.mood&&`민심 ${v.mood>0?'+':''}${v.mood}`].filter(Boolean).join(' · ');
+const WARS=['ww','bigwar','orbitwar'];
+function adj(v){let m=v.mood||0;if(m<0){m*=1-.05*S.pow.g;if(WARS.includes(v.id))m*=1-.06*S.pow.m}return{energy:v.energy||0,poll:v.poll||0,mood:Math.round(m)}}
+function nextEvent(){if(done()||!S.evq.length)return false;const v=EV.find(x=>x.id===S.evq[0]),a=adj(v);
+  const fx=[a.energy&&`에너지 ${sign(a.energy)}`,a.poll&&`오염 ${sign(a.poll)}`,a.mood&&`민심 ${sign(a.mood)}`].filter(Boolean).join(' · ')+(a.mood!==(v.mood||0)?' (국력 덕분에 피해가 줄었어요)':'');
   const tag=v.real?['실제 역사','#6ec3ff']:v.fut?['상상 속 미래','#c9a8ff']:['또 다른 역사','#ffc27a'];
   $('evBody').innerHTML=`<span class="evtag" style="background:${tag[1]};color:#1d140e">${tag[0]}</span><h2 style="font-size:24px">${v.t}</h2><p>${v.x}</p><p class="evfx">${fx||'특별한 일이 시작됐어요'}</p><button class="go" id="evOk">계속</button>`;
   $('evModal').classList.add('on');$('evOk').focus();
-  $('evOk').onclick=()=>{S.evq.shift();S.evs.push(v.id);S.energy=Math.max(0,S.energy+(v.energy||0));S.poll=clamp(S.poll+(v.poll||0));S.mood=clamp(S.mood+(v.mood||0));if(v.flag)S[v.flag]=true;
-    $('evModal').classList.remove('on');save();render();if(v.fatal&&v.fatal()){endGame(v.end);return}if(!checkMeters())nextEvent()};return true}
+  $('evOk').onclick=()=>{S.evq.shift();S.evs.push(v.id);S.energy=Math.max(0,S.energy+a.energy);S.poll=clamp(S.poll+a.poll);S.mood=clamp(S.mood+a.mood);if(v.flag)S[v.flag]=true;
+    $('evModal').classList.remove('on');save();render();if(v.fatal&&v.fatal()){if(S.pow.m>=6)say('강한 군대가 지구를 지켜 냈어요! 전쟁으로 멸망하지 않았어요.');else{endGame(v.end);return}}if(!checkMeters())nextEvent()};return true}
 const evOpen=()=>$('evModal').classList.contains('on');
 
 /* ---------- 오염·민심·시대 진행·엔딩 ---------- */
@@ -405,7 +421,7 @@ function endKind(id){const e=ENDS[id];if(['t','i','m','real'].includes(id)&&S.mo
 function endGame(id,complete){S.over=id;S.complete=!!complete;if(!found.includes(id)){found.push(id);try{localStorage.setItem(EKEY,JSON.stringify(found))}catch(e){}}save();render();showEnd()}
 function showEnd(){const id=S.over,e=ENDS[id],k=endKind(id),min=Math.max(1,Math.round((Date.now()-S.start)/60000));
   $('endBody').innerHTML=`<div class="scene"><canvas id="endScene" width="160" height="90"></canvas></div><span class="kind ${k}">${KINDTXT[k]}</span><h2 style="font-size:26px">${e.t}</h2><p>${e.x}</p>
-   <div class="stats">${[['도착한 시대',eraE().n],['오염도',S.poll],['민심도',S.mood],['가장 키운 분야',K[dom()].n],['실제 역사와 닮은 정도',Math.round(real()*100)+'%'],['해금한 원소',S.un.length+'/118'],['들어준 의뢰',S.made+'개'],['거절한 의뢰',S.declined+'개'],['플레이 시간',min+'분']].map(([a,b])=>`<div>${a}<b>${b}</b></div>`).join('')}</div>
+   <div class="stats">${[['도착한 시대',eraE().n],['오염도',S.poll],['민심도',S.mood],['가장 키운 분야',K[dom()].n],['실제 역사와 닮은 정도',Math.round(real()*100)+'%'],['해금한 원소',S.un.length+'/118'],['들어준 의뢰',S.made+'개'],['거절한 의뢰',S.declined+'개'],['전쟁',S.wins+'승 '+S.losses+'패'],['플레이 시간',min+'분']].map(([a,b])=>`<div>${a}<b>${b}</b></div>`).join('')}</div>
    <p class="era" style="margin:0">모은 엔딩 ${found.length}/${Object.keys(ENDS).length}</p><div class="endlist">${Object.entries(ENDS).map(([i,x])=>`<span class="${found.includes(i)?'got '+x.k:''}">${found.includes(i)?x.t:'???'}</span>`).join('')}</div>
    <div class="row">${S.complete?'<button class="go" id="cont">계속 하기</button>':''}<button ${S.complete?'':'class="go"'} id="reset2">처음부터</button></div>`;
   $('endModal').classList.add('on');ctxEnd=$('endScene').getContext('2d');
@@ -464,7 +480,7 @@ $('memo').addEventListener('click',pickReq);$('mReqs').addEventListener('click',
 
 /* ---------- 입자가속기 ---------- */
 const nextZ=()=>top()<118?top()+1:0;
-const accIdle=()=>{const z=nextZ();$('accres').innerHTML=z?`다음 해금 원소: <b>${z}번 ${KO[z-1]} (${SYM[z-1]})</b><br>성공 확률 75% · 두 번 연속 실패하면 다음은 반드시 성공`:'118개 원소를 모두 해금했어요!'};
+const accIdle=()=>{const z=nextZ();$('accres').innerHTML=z?`다음 해금 원소: <b>${z}번 ${KO[z-1]} (${SYM[z-1]})</b><br>성공 확률 ${Math.round(accP()*100)}% · 두 번 연속 실패하면 다음은 반드시 성공`:'118개 원소를 모두 해금했어요!'};
 const runCost=()=>S.free?0:cost();
 const ACC_MS=1300;
 $('run').onclick=()=>{if(accAnim||(done()&&!S.complete))return;
@@ -472,11 +488,11 @@ $('run').onclick=()=>{if(accAnim||(done()&&!S.complete))return;
   $('run').textContent='가속 중…';$('run').disabled=true;
   $('accres').textContent='가속 중… 원자핵이 빛의 속도에 가까워지고 있어요';
   setTimeout(()=>{accAnim=0;
-    const hit=S.sure||S.fails>=2||Math.random()<.75;S.sure=0;const z=hit?nextZ():0;
+    const hit=S.sure||S.fails>=2||Math.random()<accP();S.sure=0;const z=hit?nextZ():0;
     if(z){S.un.push(z);let z2=0;if(S.dbl&&nextZ()){z2=nextZ();S.un.push(z2);S.dbl=0}S.hits++;S.fails=0;lastNew=z;S._two=!!z2;fill();const v=tickVisit();
       say(`입자가속기에서 새 원소 <b>${z}번 ${KO[z-1]} (${SYM[z-1]})</b>${z2?`와 <b>${z2}번 ${KO[z2-1]}</b>`:''}를 찾았어요!`+(v?'<br>'+v:''));render();
       $('accres').innerHTML=`<b style="color:var(--volt)">성공!</b> ${z}번 <b>${KO[z-1]} (${SYM[z-1]})</b>${z2?` + ${z2}번 ${KO[z2-1]}`:''} 해금!`+(nextZ()?`<br>다음: ${nextZ()}번 ${KO[nextZ()-1]}`:'')}
-    else{S.fails++;const v=tickVisit();if(v)say(v);render();$('accres').textContent=`충돌은 했지만 새 원소는 나오지 않았어요. (연속 실패 ${S.fails}번, 다음 시도는 ${S.fails>=2?'반드시 성공':'75%'})`}
+    else{S.fails++;const v=tickVisit();if(v)say(v);render();$('accres').textContent=`충돌은 했지만 새 원소는 나오지 않았어요. (연속 실패 ${S.fails}번, 다음 시도는 ${S.fails>=2?'반드시 성공':Math.round(accP()*100)+'%'})`}
     save();tryAdvance();setTimeout(()=>{lastNew=0;S._two=false},3000)},ACC_MS)};
 
 /* ---------- 미니 게임: 원소 퀴즈, 짝 맞추기 ---------- */
@@ -506,6 +522,35 @@ function pair(){openMg(`<div class="mhead"><h2 style="margin:0">짝 맞추기</h
     pair()}}
 $('mgModal').onclick=e=>{if(e.target.id==='mgModal'&&!Q&&!M)closeMg()};
 
+/* ---------- 국력과 전쟁 ---------- */
+const POW={m:{n:'군사력',fx:lv=>`전쟁 피해 −${6*lv}%${lv>=6?' · 전쟁으로 멸망하지 않아요':' · Lv6이면 전쟁으로 멸망하지 않아요'} · Lv3부터 전쟁 선포`},
+ t:{n:'기술력',fx:lv=>`가속기 성공 ${Math.round(accP()*100)}% · 가속기 비용 −${3*lv}%`},
+ g:{n:'통치력',fx:lv=>`거절할 때 민심 −${Math.floor(lv/2)} 덜 떨어짐 · 나쁜 사건 민심 피해 −${5*lv}%${lv>=5?' · 의뢰 민심 +1':' · Lv5면 의뢰 민심 +1'}`}};
+const powCost=k=>20+S.pow[k]*15+S.era*2;
+const ENEMY=['이웃 부족','이웃 왕국','이웃 영주','라이벌 제국','라이벌 강대국','외계 해적 (상상)'];
+const enemyPow=()=>1+S.era*.3;
+const warP=()=>Math.max(.1,Math.min(.9,.5+(S.pow.m-enemyPow())*.12));
+const warLoot=()=>30+S.era*8;
+const canWar=()=>!done()&&S.pow.m>=3&&S.warEra!==S.era&&!!S.goal;
+$('pow').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;const k=b.dataset.p,c=powCost(k);if(S.pow[k]>=10||S.energy<c||done())return;
+  S.energy-=c;S.pow[k]++;say(`<b>${POW[k].n}</b>이 Lv${S.pow[k]}이 됐어요! 에너지 −${c}`);render();save()});
+$('war').onclick=()=>{if(!canWar())return;const p=Math.round(warP()*100),foe=ENEMY[band(S.era)];
+  $('evBody').innerHTML=`<span class="evtag" style="background:#ff8f7a;color:#1d140e">전쟁 선포</span><h2 style="font-size:24px">${foe}에게 전쟁을 걸까요?</h2>
+   <p>우리 군사력 Lv${S.pow.m} · 적의 힘 약 ${enemyPow().toFixed(1)} · <b>승률 ${p}%</b></p>
+   <p class="evfx">이기면: 에너지 +${warLoot()} · 민심 ${S.pow.g>=3?'+5':'−3'} · 오염 +4<br>지면: 에너지 −${20+S.era*3} · 민심 −15 · 오염 +4</p>
+   <p class="era" style="font-size:13px">세기마다 한 번만 할 수 있어요. 통치력이 Lv3 이상이면 이겼을 때 민심이 올라요.</p>
+   <div class="row"><button class="go" id="warGo" style="background:#ff8f7a">선전포고</button><button id="warNo">그만두기</button></div>`;
+  $('evModal').classList.add('on');$('warNo').focus();
+  $('warNo').onclick=()=>$('evModal').classList.remove('on');
+  $('warGo').onclick=()=>{$('evModal').classList.remove('on');S.warEra=S.era;S.tp.m+=2;S.poll=clamp(S.poll+4);
+    if(Math.random()<warP()){const g=warLoot(),dm=S.pow.g>=3?5:-3;S.energy+=g;S.mood=clamp(S.mood+dm);S.wins++;say(`<b style="color:var(--ok)">승리!</b> ${foe}에게 이겼어요. 에너지 +${g} · 민심 ${sign(dm)} · 오염 +4`)}
+    else{const l=Math.min(S.energy,20+S.era*3);S.energy-=l;S.mood=clamp(S.mood-15);S.losses++;say(`<b style="color:var(--red)">패배…</b> ${foe}에게 졌어요. 에너지 −${l} · 민심 −15 · 오염 +4`)}
+    render();save();checkMeters()}};
+function drawPow(){$('pow').innerHTML=['m','t','g'].map(k=>{const lv=S.pow[k],c=powCost(k);return`<div class="powrow"><b>${POW[k].n}<span class="lv">${Array.from({length:10},(_,i)=>`<i class="${i<lv?'on':''}"></i>`).join('')}</span></b>
+   <button data-p="${k}" ${lv>=10||S.energy<c||done()?'disabled':''}>${lv>=10?'최대':`강화 (에너지 ${c})`}</button><small>Lv${lv} · ${POW[k].fx(lv)}</small></div>`}).join('');
+  $('war').disabled=!canWar();$('war').textContent=S.pow.m<3?'전쟁 일으키기 (군사력 Lv3 필요)':S.warEra===S.era?'이번 세기엔 이미 전쟁을 했어요':`전쟁 일으키기 (승률 ${Math.round(warP()*100)}%)`;
+  $('warTxt').textContent=`전적 ${S.wins}승 ${S.losses}패 · 지금 상대: ${ENEMY[band(S.era)]}`}
+
 /* ---------- 렌더 ---------- */
 function say(h){$('msg').innerHTML=h;$('msg').classList.remove('flash');void $('msg').offsetWidth;$('msg').classList.add('flash')}
 function meter(id,v,bad){$(id).textContent=v;const col=bad?(v>=70?'#ff6b5a':v>=40?'#ffc27a':'#7ee08a'):(v<=25?'#ff6b5a':v<=50?'#ffc27a':'#6ec3ff');const b=$(id+'Bar');b.style.width=v+'%';b.style.background=col}
@@ -516,7 +561,7 @@ function render(){
   if(!accAnim){const c=runCost();$('run').textContent=S.free?'가동하기 (무료!)':`가동하기 (에너지 ${c})`;$('run').disabled=S.energy<c||!nextZ()||(done()&&!S.complete)}
   $('buffs').innerHTML=['sure','free','dbl'].filter(k=>S[k]).map(k=>`<span class="tag">★ ${GIFT[k]}</span>`).join(' ');
   $('pips').innerHTML=[0,1,2].map(i=>`<i class="${i<S.mg?'on':''}"></i>`).join('');$('mgQuiz').disabled=$('mgPair').disabled=S.mg<1;
-  drawTable();if($('earthModal').classList.contains('on'))drawModal()}
+  drawPow();drawTable();if($('earthModal').classList.contains('on'))drawModal()}
 const SLOTS=[22,60,98],SCI_X=136;
 function drawModal(){
   $('mTitle').textContent=`${eraE().n}의 지구`;$('mSub').textContent=`${eraE().y} · 조명 받는 사람을 누르면 의뢰가 표시돼요`;
